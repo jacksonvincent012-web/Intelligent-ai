@@ -172,3 +172,12 @@ Latest results on this machine:
 
 None of these block normal chat use; items 1-2 are the next candidates if the app
 gets regular use.
+
+## Free-models-only
+
+All model references are now free models only:
+- `git_tools` commit-message generation uses `settings.model` (free) instead of `gpt-4o-mini`.
+- `vision` image analysis uses `settings.model` instead of `openai/gpt-4o-mini`.
+- `generate_image` no longer calls the paid DALL·E endpoint; it uses the free
+  Pollinations.ai fallback.
+- `/api/models/online` already filters the OpenRouter catalog to `:free` only.
