@@ -7,6 +7,17 @@
 V-Mind is a production-grade desktop AI agent built with a Python/FastAPI backend and a feature-rich browser-based frontend. It combines local LLM inference (Ollama) with cloud model access (OpenRouterI) to deliver autonomous task execution across files, git, shell, system control, web search, code analysis, and more.
 ---
 https://vm-deploy.vercel.app/
+
+## Quick start
+
+```powershell
+python run_server.py --no-open   # serves http://127.0.0.1:8001
+.\V-Mind.bat                     # normal desktop launch
+```
+
+See [REFORM.md](REFORM.md) for the reliability fixes, configuration, API surface,
+verification results, and known gaps.
+
 ## Features
 
 **AI Core**
