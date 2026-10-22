@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V-Mind Next</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-head">
+      <button id="new-chat" onclick="newSession()">+ New chat</button>
+    </div>
+    <nav class="sb-nav">
+      <button onclick="showView('chat')" class="navbtn active" data-view="chat">💬 Chat</button>
+      <button onclick="showView('files')" class="navbtn" data-view="files">📁 Files</button>
+      <button onclick="showView('git')" class="navbtn" data-view="git">🔀 Git</button>
+      <button onclick="showView('terminal')" class="navbtn" data-view="terminal">⌨ Terminal</button>
+      <button onclick="showView('system')" class="navbtn" data-view="system">🖥 System</button>
+      <button onclick="showView('settings')" class="navbtn" data-view="settings">⚙ Settings</button>
+    </nav>
+    <div id="session-list"></div>
+  </aside>
+  <main id="main">
+    <header id="topbar">
+      <span id="title">V-Mind Next</span>
+      <div class="topbar-right">
+        <select id="mode" onchange="setMode(this.value)" title="Mode">
+          <option value="ask">Ask</option>
+          <option value="code">Code</option>
+          <option value="arch">Architect</option>
+          <option value="vibe">Vibe</option>
+        </select>
+        <span id="status">connecting…</span>
+        <span id="ctx"></span>
+      </div>
+    </header>
+
+    <section id="view-chat" class="view active">
+      <div id="chat"></div>
+      <div id="composer">
+        <textarea id="input" placeholder="Message V-Mind…" rows="1"></textarea>
+        <button id="send" onclick="send()">Send</button>
+      </div>
+    </section>
+
+    <section id="view-files" class="view">
+      <div class="panel">
+        <div class="panel-head"><input id="fpath" value="." placeholder="path"> <button onclick="loadTree()">Load tree</button> <button onclick="loadDir()">List</button></div>
+        <pre id="ftree" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="view-git" class="view">
+      <div class="panel">
+        <div class="panel-head"><input id="gpath" value="." placeholder="repo path"> <button onclick="gitStatus()">Status</button> <button onclick="gitDiff()">Diff</button> <button onclick="gitLog()">Log</button></div>
+        <textarea id="gmsg" placeholder="commit message" rows="2"></textarea>
+        <button onclick="gitCommit()">Commit all</button>
+        <pre id="gout" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="view-terminal" class="view">
+      <div class="panel">
+        <div class="panel-head"><input id="tcmd" placeholder="command" onkeydown="if(event.key==='Enter')runTerm()"> <button onclick="runTerm()">Run</button></div>
+        <pre id="tout" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="view-system" class="view">
+      <div class="panel">
+        <button onclick="loadSystem()">Refresh</button>
+        <button onclick="loadProcs()">Processes</button>
+        <button onclick="clipRead()">Read clipboard</button>
+        <pre id="sout" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view">
+      <div class="panel">
+        <h3>Model</h3>
+        <div class="row"><span>Active model</span>
+          <select id="model-sel" onchange="setModel(this.value)"></select>
+        </div>
+        <div class="row"><span>API key</span><input id="apikey" type="password" placeholder="sk-or-…"></div>
+        <button onclick="saveKey()">Save key</button>
+        <h3>Local models (Ollama)</h3>
+        <pre id="localmodels" class="out"></pre>
+        <h3>Memory</h3>
+        <textarea id="mem" rows="6" placeholder="Notes saved across sessions"></textarea>
+        <button onclick="saveMem()">Save memory</button>
+        <button onclick="loadMem()">Load</button>
+        <h3>Export</h3>
+        <button onclick="exportChat()">Export current chat as Markdown</button>
+        <pre id="exportout" class="out"></pre>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

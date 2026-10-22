@@ -1,0 +1,261 @@
+let sid = localStorage.getItem('vmnsid') || ('s_' + Date.now());
+localStorage.setItem('vmnsid', sid);
+let sessions = [];
+let active = sid;
+let currentMode = localStorage.getItem('vmnmode') || 'ask';
+let currentModel = '';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+
+async function loadSessions() {
+  try {
+    const r = await fetch('/api/sessions');
+    const d = await r.json();
+    sessions = (d.sessions || []).sort((a,b) => (b.updated_at||0)-(a.updated_at||0));
+    renderSessions();
+    if (!sessions.find(s => s.id === sid) && sessions.length) {
+      sid = sessions[0].id; active = sid; localStorage.setItem('vmnsid', sid);
+    }
+    if (sessions.find(s => s.id === sid)) await openSession(sid);
+  } catch (e) { console.error(e); }
+}
+
+function renderSessions() {
+  $('session-list').innerHTML = sessions.map(s =>
+    `<div class="session ${s.id===active?'active':''}" onclick="openSession('${s.id}')">
+       <span>${esc(s.name||'New chat')}</span>
+       <button class="del" onclick="event.stopPropagation();deleteSession('${s.id}')">✕</button>
+     </div>`).join('') || '<div style="color:#6b7280;font-size:12px;padding:8px">No sessions yet</div>';
+}
+
+async function openSession(id) {
+  active = id; sid = id; localStorage.setItem('vmnsid', id);
+  renderSessions();
+  const chat = $('chat'); chat.innerHTML = '';
+  try {
+    const r = await fetch('/api/sessions/' + encodeURIComponent(id));
+    if (r.ok) {
+      const d = await r.json();
+      for (const m of (d.messages || [])) {
+        if (m.role === 'user' || m.role === 'assistant') addMsg(m.content, m.role);
+      }
+      if (!chat.children.length) chat.innerHTML = '<div class="notice">New session started.</div>';
+    }
+  } catch (e) { console.error(e); }
+  updateCtx();
+}
+
+async function newSession() {
+  const id = 's_' + Date.now();
+  await fetch('/api/sessions', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, name:'New chat'}) });
+  sessions.unshift({id, name:'New chat', updated_at: Date.now()/1000});
+  active = id; sid = id; localStorage.setItem('vmnsid', id);
+  renderSessions();
+  $('chat').innerHTML = '<div class="notice">New session started.</div>';
+}
+
+async function deleteSession(id) {
+  await fetch('/api/sessions/' + encodeURIComponent(id), { method:'DELETE' });
+  sessions = sessions.filter(s => s.id !== id);
+  if (active === id) {
+    if (sessions.length) { active = sessions[0].id; sid = active; localStorage.setItem('vmnsid', active); openSession(active); }
+    else newSession();
+  }
+  renderSessions();
+}
+
+function addMsg(text, role) {
+  const chat = $('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + role;
+  wrap.innerHTML = `<div class="av">${role==='user'?'Y':'V'}</div><div class="bubble">${esc(text)}</div>`;
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+  updateCtx();
+}
+
+async function send() {
+  const input = $('input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMsg(text, 'user');
+  const chat = $('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg assistant';
+  wrap.innerHTML = '<div class="av">V</div><div class="bubble"></div>';
+  chat.appendChild(wrap);
+  const bubble = wrap.querySelector('.bubble');
+  const btn = $('send'); btn.disabled = true;
+  let full = '';
+  try {
+    const r = await fetch('/api/chat/stream', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message:text, session_id:sid, fast:false, mode: currentMode}) });
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split('\n'); buf = lines.pop() || '';
+      for (const l of lines) {
+        if (!l.trim()) continue;
+        try {
+          const ev = JSON.parse(l);
+          if (ev.type === 'token') { bubble.textContent += ev.content; full += ev.content; }
+          else if (ev.type === 'notice') { const n = document.createElement('div'); n.className='notice'; n.textContent = ev.content; chat.appendChild(n); }
+          else if (ev.type === 'tool_call') { const t = document.createElement('div'); t.className='tool'; t.textContent = '🔧 ' + ev.name + ' ' + JSON.stringify(ev.args||{}).slice(0,80); chat.appendChild(t); }
+          else if (ev.type === 'tool_result') { const t = document.createElement('div'); t.className='tool'; t.textContent = '↩ ' + String(ev.result).slice(0,200); chat.appendChild(t); }
+          else if (ev.type === 'done') { if (ev.content && !bubble.textContent) bubble.textContent = ev.content; }
+        } catch (e) {}
+      }
+      chat.scrollTop = chat.scrollHeight;
+    }
+  } catch (e) {
+    bubble.textContent = 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    input.focus();
+    updateCtx();
+  }
+}
+
+function showView(v) {
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
+  document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  if (v === 'files') loadTree();
+  if (v === 'git') gitStatus();
+  if (v === 'system') loadSystem();
+  if (v === 'settings') loadSettings();
+}
+
+function setMode(m) {
+  currentMode = m;
+  localStorage.setItem('vmnmode', m);
+  $('mode').value = m;
+}
+
+// ---------- files ----------
+async function loadTree() {
+  const path = $('fpath').value.trim() || '.';
+  const r = await fetch('/api/fs/tree?path=' + encodeURIComponent(path) + '&depth=3');
+  const d = await r.json();
+  $('ftree').textContent = d.result;
+}
+async function loadDir() {
+  const path = $('fpath').value.trim() || '.';
+  const r = await fetch('/api/fs?path=' + encodeURIComponent(path));
+  const d = await r.json();
+  $('ftree').textContent = d.result;
+}
+
+// ---------- git ----------
+async function gitStatus() { const p=$('gpath').value.trim()||'.'; const r=await fetch('/api/git/status?path='+encodeURIComponent(p)); const d=await r.json(); $('gout').textContent=d.result; }
+async function gitDiff() { const p=$('gpath').value.trim()||'.'; const r=await fetch('/api/git/diff?path='+encodeURIComponent(p)); const d=await r.json(); $('gout').textContent=d.result; }
+async function gitLog() { const p=$('gpath').value.trim()||'.'; const r=await fetch('/api/git/log?path='+encodeURIComponent(p)); const d=await r.json(); $('gout').textContent=d.result; }
+async function gitCommit() {
+  const p=$('gpath').value.trim()||'.';
+  const m=$('gmsg').value.trim();
+  if (!m) { alert('commit message required'); return; }
+  const r=await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'commit all changes with message: '+m, session_id:sid, mode:'code'})});
+  // simpler: call git via terminal tool through chat; instead do direct:
+  const r2 = await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'Use git_commit tool to commit all changes in '+p+' with message "'+m+'"',session_id:sid,mode:'code'})});
+  const reader=r2.body.getReader(); const dec=new TextDecoder(); let buf='';
+  while(true){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()||'';for(const l of lines){if(!l.trim())continue;try{const ev=JSON.parse(l);if(ev.type==='done')$('gout').textContent=ev.content}catch(e){}}}
+}
+
+// ---------- terminal ----------
+async function runTerm() {
+  const cmd = $('tcmd').value.trim(); if (!cmd) return;
+  $('tout').textContent = 'Running…';
+  const r = await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'Run this command and show output: '+cmd, session_id:sid, mode:'code'})});
+  const reader=r.body.getReader(); const dec=new TextDecoder(); let buf=''; let out='';
+  while(true){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()||'';for(const l of lines){if(!l.trim())continue;try{const ev=JSON.parse(l);if(ev.type==='token')out+=ev.content;else if(ev.type==='done'){if(ev.content&&!out)out=ev.content;$('tout').textContent=out}}catch(e){}}}
+  if (out) $('tout').textContent = out;
+}
+
+// ---------- system ----------
+async function loadSystem() {
+  const r = await fetch('/api/system'); const d = await r.json();
+  let s = d.result + '\n\n';
+  const r2 = await fetch('/api/memory'); const d2 = await r2.json();
+  s += '--- memory ---\n' + d2.result;
+  $('sout').textContent = s;
+}
+async function loadProcs() {
+  const r = await fetch('/api/processes'); const d = await r.json();
+  $('sout').textContent = d.result;
+}
+async function clipRead() {
+  const r = await fetch('/api/clipboard'); const d = await r.json();
+  $('sout').textContent = d.result;
+}
+
+// ---------- settings ----------
+async function loadSettings() {
+  const r = await fetch('/api/models'); const d = await r.json();
+  const sel = $('model-sel');
+  const cur = sel.value;
+  const opts = [d.model, ...(d.free_models||[]), ...(d.local_models||[])];
+  const uniq = [...new Set(opts)];
+  sel.innerHTML = uniq.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  if (cur) sel.value = cur; else if (d.model) sel.value = d.model;
+  currentModel = sel.value;
+  const r2 = await fetch('/api/health'); 
+  // local models
+  $('localmodels').textContent = (d.local_models||[]).join('\n') || '(none)';
+  loadMem();
+}
+async function setModel(m) {
+  await fetch('/api/models', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m})});
+  currentModel = m;
+  checkStatus();
+}
+async function saveKey() {
+  const key = $('apikey').value.trim();
+  if (!key) return;
+  await fetch('/api/settings', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key})});
+  alert('Key saved');
+  checkStatus();
+}
+async function saveMem() {
+  await fetch('/api/memory', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:$('mem').value})});
+  alert('Memory saved');
+}
+async function loadMem() {
+  const r = await fetch('/api/memory'); const d = await r.json();
+  $('mem').value = d.result === '(empty)' ? '' : d.result;
+}
+
+async function exportChat() {
+  const r = await fetch('/api/sessions/' + encodeURIComponent(sid) + '/export');
+  const d = await r.json();
+  $('exportout').textContent = d.markdown || d.error || '';
+}
+
+// ---------- status ----------
+async function checkStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    $('status').textContent = d.model + (d.ollama ? ' · ollama ok' : '');
+  } catch (e) { $('status').textContent = 'offline'; }
+}
+
+function updateCtx() {
+  const chat = $('chat'); if (!chat) return;
+  const chars = chat.innerText.length;
+  const tok = Math.round(chars/4);
+  const el = $('ctx'); if (el) el.textContent = 'ctx: ' + tok.toLocaleString() + ' tok';
+}
+
+// ---------- init ----------
+$('input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$('mode').value = currentMode;
+setMode(currentMode);
+checkStatus();
+setInterval(checkStatus, 5000);
+loadSessions();
