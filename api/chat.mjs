@@ -1,16 +1,22 @@
 const API_BASE = 'https://openrouter.ai/api/v1';
 const ALLOWED_MODELS = [
-  'openai/gpt-4o-mini', 'openai/gpt-4o', 'openai/gpt-4o-mini-2024-07-18',
-  'openai/gpt-4o-2024-08-06', 'openai/o3-mini', 'openai/o1-mini',
-  'anthropic/claude-3.5-sonnet', 'anthropic/claude-3-haiku',
-  'meta-llama/llama-3.3-70b-instruct',
-  'meta-llama/llama-3.2-90b-vision-instruct:free',
-  'mistralai/mistral-7b-instruct:free',
-  'cohere/north-mini-code:free',
-  'openai/gpt-oss-120b:free',
-  'google/gemma-4-26b-a4b-it:free',
+  // FREE-ONLY: every model here is a verified free-tier OpenRouter model
+  // (…:free). No paid models are allowed through this endpoint.
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3-super-120b-a12b:free',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3.5-content-safety:free',
   'google/gemma-4-31b-it:free',
-  'nousresearch/hermes-3-llama-3.1-405b:free'
+  'google/gemma-4-26b-a4b-it:free',
+  'poolside/laguna-s-2.1:free',
+  'poolside/laguna-xs-2.1:free',
+  'thinkingmachines/inkling:free',
+  'thinkingmachines/inkling-small:free',
+  'cohere/north-mini-code:free',
+  'dots-studio/dots-3-note-preview:free',
+  'liquid/lfm-2.5-2.6b:free',
+  'apodex/apodex-1.1-mini:free'
 ];
 
 export default async function handler(req, res) {
