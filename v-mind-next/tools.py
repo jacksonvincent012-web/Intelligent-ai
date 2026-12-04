@@ -147,6 +147,8 @@ async def fetch_url(url):
         async with httpx.AsyncClient(timeout=20, headers={"User-Agent":"Mozilla/5.0"}, follow_redirects=True) as c:
             r = await c.get(url)
         text = r.text
+        if len(text) > 30000:
+            text = text[:30000]
         # strip tags roughly
         text = re.sub(r"<script.*?</script>", "", text, flags=re.S)
         text = re.sub(r"<style.*?</style>", "", text, flags=re.S)
