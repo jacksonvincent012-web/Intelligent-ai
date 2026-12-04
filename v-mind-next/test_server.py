@@ -50,6 +50,15 @@ class ServerTests(unittest.TestCase):
         self.assertIn("installed", d)
         self.assertIn("running", d)
 
+    def test_tts_requires_text(self):
+        r = self.client.post("/api/tts", json={"text": ""})
+        self.assertEqual(r.status_code, 400)
+
+    def test_stt_fallback_text(self):
+        r = self.client.post("/api/stt", json={"text": "hello"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json().get("text"), "hello")
+
     def test_humanize_endpoint(self):
         r = self.client.post("/api/humanize", json={"text": "It is important to note that this is significant. Furthermore, many experts believe it is crucial."})
         self.assertEqual(r.status_code, 200)
