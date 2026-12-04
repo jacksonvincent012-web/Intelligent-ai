@@ -170,6 +170,31 @@ async function genImage() {
   }
 }
 
+async function loadWhiteboards() {
+  const r = await fetch('/api/whiteboard/list'); const d = await r.json();
+  $('wb-list').textContent = d.result || d.error || '(empty)';
+}
+async function createWhiteboard() {
+  const title = $('wb-title').value.trim() || 'Whiteboard';
+  let frames = [];
+  try { const t = $('wb-frames').value.trim(); if (t) frames = JSON.parse(t); } catch (e) { alert('Frames must be valid JSON'); return; }
+  const r = await fetch('/api/whiteboard/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, frames})});
+  const d = await r.json(); $('wb-out').textContent = d.result || d.error || ''; loadWhiteboards();
+}
+async function openWhiteboard() {
+  const id = $('wb-id').value.trim(); if (!id) return;
+  const r = await fetch('/api/whiteboard/' + encodeURIComponent(id)); const d = await r.json();
+  $('wb-out').textContent = d.result || d.error || '';
+  try { const obj = JSON.parse(d.result || '{}'); $('wb-frames').value = JSON.stringify(obj.frames || [], null, 2); $('wb-title').value = obj.title || $('wb-title').value; } catch (e) {}
+}
+async function saveWhiteboard() {
+  const id = $('wb-id').value.trim(); if (!id) { alert('whiteboard id required'); return; }
+  let frames = [];
+  try { frames = JSON.parse($('wb-frames').value || '[]'); } catch (e) { alert('Frames must be valid JSON'); return; }
+  const r = await fetch('/api/whiteboard/' + encodeURIComponent(id), {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({frames})});
+  const d = await r.json(); $('wb-out').textContent = d.result || d.error || ''; loadWhiteboards();
+}
+
 function showView(v) {
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
   document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.view === v));

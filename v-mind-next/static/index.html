@@ -18,6 +18,7 @@
       <button onclick="showView('git')" class="navbtn" data-view="git">🔀 Git</button>
       <button onclick="showView('terminal')" class="navbtn" data-view="terminal">⌨ Terminal</button>
       <button onclick="showView('system')" class="navbtn" data-view="system">🖥 System</button>
+      <button onclick="showView('whiteboard')" class="navbtn" data-view="whiteboard">🧩 Whiteboard</button>
       <button onclick="showView('settings')" class="navbtn" data-view="settings">⚙ Settings</button>
     </nav>
     <div id="session-list"></div>
@@ -75,6 +76,24 @@
         <button onclick="loadProcs()">Processes</button>
         <button onclick="clipRead()">Read clipboard</button>
         <pre id="sout" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="view-whiteboard" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <input id="wb-title" placeholder="Whiteboard title" style="width:260px;">
+          <button onclick="createWhiteboard()">Create</button>
+          <button onclick="loadWhiteboards()">Refresh</button>
+        </div>
+        <pre id="wb-list" class="out"></pre>
+        <h3>Open / Update</h3>
+        <div class="row"><input id="wb-id" placeholder="whiteboard id (wb_...)" style="width:260px;">
+          <button onclick="openWhiteboard()">Open</button>
+          <button onclick="saveWhiteboard()">Save</button>
+        </div>
+        <textarea id="wb-frames" rows="10" placeholder='Frames JSON, e.g. [{"type":"note","text":"idea"}]'></textarea>
+        <pre id="wb-out" class="out"></pre>
       </div>
     </section>
 
