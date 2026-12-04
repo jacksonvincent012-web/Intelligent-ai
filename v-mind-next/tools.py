@@ -1,6 +1,6 @@
 """Curated tool set — broad but bounded. ~24 tools, not 296."""
 from __future__ import annotations
-import os, subprocess, json, pathlib, httpx, re, shutil, datetime
+import os, subprocess, json, pathlib, httpx, re, shutil, datetime, uuid
 
 MAX_READ_CHARS = 30000
 MAX_TOOL_RESULT_CHARS = 4000
@@ -261,6 +261,40 @@ async def generate_image(prompt, model=None):
         return "Error: no image returned"
     except Exception as e: return f"Error: {e}"
 
+# ---------- whiteboard ----------
+_WB_FILE = pathlib.Path.home() / ".v-mind-next" / "whiteboards.json"
+
+def _load_whiteboards():
+    try:
+        return json.loads(_WB_FILE.read_text(encoding="utf-8")) if _WB_FILE.exists() else []
+    except Exception:
+        return []
+
+async def create_whiteboard(title, frames=None):
+    wbs = _load_whiteboards()
+    wb = {"id": "wb_" + uuid.uuid4().hex[:8], "title": (title or "Whiteboard").strip()[:80], "frames": frames or []}
+    wbs.append(wb)
+    _WB_FILE.write_text(json.dumps(wbs, indent=2), encoding="utf-8")
+    return f"Created whiteboard {wb['id']}"
+
+async def list_whiteboards():
+    wbs = _load_whiteboards()
+    return "\n".join(f"{w.get('id')}  {w.get('title', '')}  frames={len(w.get('frames') or [])}" for w in wbs) or "(empty)"
+
+async def get_whiteboard(wid):
+    for w in _load_whiteboards():
+        if w.get("id") == wid: return json.dumps(w, indent=2)
+    return f"Error: whiteboard {wid} not found"
+
+async def update_whiteboard(wid, frames):
+    wbs = _load_whiteboards()
+    for w in wbs:
+        if w.get("id") == wid:
+            w["frames"] = frames or []
+            _WB_FILE.write_text(json.dumps(wbs, indent=2), encoding="utf-8")
+            return f"Updated whiteboard {wid}"
+    return f"Error: whiteboard {wid} not found"
+
 # ---------- register ----------
 register("read_file", "Read a file's contents", {"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}, read_file)
 register("write_file", "Write/overwrite a file", {"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}, write_file)
@@ -284,5 +318,9 @@ register("save_memory", "Save a note to long-term memory", {"type":"object","pro
 register("load_memory", "Load long-term memory", {"type":"object","properties":{}}, load_memory)
 
 register("generate_image", "Generate an image from a text prompt", {"type":"object","properties":{"prompt":{"type":"string"},"model":{"type":"string"}},"required":["prompt"]}, generate_image)
+register("create_whiteboard", "Create a whiteboard", {"type":"object","properties":{"title":{"type":"string"},"frames":{"type":"array","items":{"type":"object"}}},"required":["title"]}, create_whiteboard)
+register("list_whiteboards", "List whiteboards", {"type":"object","properties":{}}, list_whiteboards)
+register("get_whiteboard", "Get a whiteboard", {"type":"object","properties":{"wid":{"type":"string"}},"required":["wid"]}, get_whiteboard)
+register("update_whiteboard", "Update a whiteboard", {"type":"object","properties":{"wid":{"type":"string"},"frames":{"type":"array","items":{"type":"object"}}},"required":["wid"]}, update_whiteboard)
 
 OPENAI_TOOLS = [{"type":"function","function":{"name":t.name,"description":t.description,"parameters":t.parameters}} for t in TOOLS.values()]

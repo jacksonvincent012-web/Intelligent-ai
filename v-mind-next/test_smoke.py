@@ -32,6 +32,13 @@ class ToolTests(unittest.TestCase):
         self.assertTrue(logp.exists())
         self.assertIn("BLOCKED", logp.read_text(errors="ignore"))
 
+    def test_whiteboard_lifecycle(self):
+        cid = asyncio.run(T.create_whiteboard("Test WB", [{"type": "frame", "data": "hello"}]))
+        self.assertIn("Created whiteboard wb_", str(cid))
+        wid = str(cid).replace("Created whiteboard ", "").strip()
+        got = asyncio.run(T.get_whiteboard(wid))
+        self.assertIn("Test WB", got)
+
 
 class AgentTests(unittest.TestCase):
     def test_trim_keeps_system_and_tail(self):

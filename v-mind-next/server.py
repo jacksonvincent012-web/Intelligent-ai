@@ -242,6 +242,28 @@ async def image_generate(req: Request):
     import tools as T
     return {"result": await T.generate_image(body.get("prompt") or "", body.get("model") or None)}
 
+@app.post("/api/whiteboard/create")
+async def whiteboard_create(req: Request):
+    body = await req.json()
+    import tools as T
+    return {"result": await T.create_whiteboard(body.get("title") or "Whiteboard", body.get("frames"))}
+
+@app.get("/api/whiteboard/list")
+async def whiteboard_list():
+    import tools as T
+    return {"result": await T.list_whiteboards()}
+
+@app.get("/api/whiteboard/{wid}")
+async def whiteboard_get(wid: str):
+    import tools as T
+    return {"result": await T.get_whiteboard(wid)}
+
+@app.post("/api/whiteboard/{wid}")
+async def whiteboard_update(wid: str, req: Request):
+    body = await req.json()
+    import tools as T
+    return {"result": await T.update_whiteboard(wid, body.get("frames"))}
+
 @app.get("/api/system")
 async def system():
     import tools as T
