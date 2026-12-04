@@ -43,6 +43,29 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("model", r.json())
 
+    def test_humanize_endpoint(self):
+        r = self.client.post("/api/humanize", json={"text": "It is important to note that this is significant. Furthermore, many experts believe it is crucial."})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json().get("ok"))
+        self.assertIn("ai_score_raw", r.json())
+        self.assertIn("ai_score", r.json())
+
+    def test_humanize_requires_text(self):
+        r = self.client.post("/api/humanize", json={"text": ""})
+        self.assertEqual(r.status_code, 400)
+
+    def test_settings_crud(self):
+        r = self.client.get("/api/settings")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("humanize_output", r.json())
+        r = self.client.post("/api/settings", json={"humanize_output": True, "detect_ai_score": True})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.get("/api/settings")
+        self.assertTrue(r.json().get("humanize_output"))
+        self.assertTrue(r.json().get("detect_ai_score"))
+        r = self.client.post("/api/settings", json={"humanize_output": False, "detect_ai_score": False})
+        self.assertEqual(r.status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import tools as T
 import agent as A
+import privacy as P
 
 
 class ToolTests(unittest.TestCase):
@@ -53,6 +54,27 @@ class AgentTests(unittest.TestCase):
     def test_trim_short_is_noop(self):
         msgs = [{"role": "system", "content": "s"}, {"role": "user", "content": "hi"}]
         self.assertEqual(A._trim(msgs, 10), msgs)
+
+
+class PrivacyTests(unittest.TestCase):
+    def test_estimate_ai_score_range(self):
+        s = P.estimate_ai_score("It is important to note that this is a significant development. Furthermore, many experts believe it is crucial.")
+        self.assertIsInstance(s, int)
+        self.assertGreaterEqual(s, 0)
+        self.assertLessEqual(s, 100)
+        self.assertGreater(s, 0)
+
+    def test_humanize_until_lowers_score(self):
+        text = "It is important to note that this is a significant development. Furthermore, many experts believe it is crucial. Moreover, the results are significant."
+        out, score = P.humanize_until(text, target=20)
+        self.assertLessEqual(score, 20)
+        self.assertTrue(isinstance(out, str) and out.strip())
+
+    def test_redact_to_fraction_strips_pii(self):
+        text = "Contact me at john.doe@example.com or 0712345678 when you can."
+        red = P.redact_to_fraction(text, fraction=0.05)
+        self.assertNotIn("@example.com", red)
+        self.assertIn("[email]", red)
 
 
 if __name__ == "__main__":

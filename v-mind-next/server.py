@@ -180,17 +180,30 @@ async def set_model(req: Request):
 @app.get("/api/settings")
 async def get_settings():
     ag = A.get_agent()
-    return {"model": ag.model, "temperature": 0.3, "backend": ag.backend}
+    return {"model": ag.model, "temperature": 0.3, "backend": ag.backend,
+            "humanize_output": bool(ag.humanize_output), "detect_ai_score": bool(ag.detect_ai_score),
+            "privacy_mode": bool(_load_config().get("privacy_mode", False)),
+            "privacy_fraction": float(_load_config().get("privacy_fraction") or 0.05)}
 
 @app.post("/api/settings")
 async def set_settings(req: Request):
     body = await req.json()
+    ag = A.get_agent()
+    if "humanize_output" in body:
+        ag.humanize_output = bool(body["humanize_output"]); _save_config({"humanize_output": ag.humanize_output})
+    if "detect_ai_score" in body:
+        ag.detect_ai_score = bool(body["detect_ai_score"]); _save_config({"detect_ai_score": ag.detect_ai_score})
+    if "privacy_mode" in body:
+        _save_config({"privacy_mode": bool(body["privacy_mode"])})
+    if "privacy_fraction" in body:
+        try: _save_config({"privacy_fraction": max(0.01, min(1.0, float(body["privacy_fraction"])))})
+        except Exception: pass
     if body.get("api_key"):
         key = body["api_key"]
         os.environ["V_MIND_API_KEY"] = key
-        A.get_agent().client.api_key = key
+        ag.client.api_key = key
         _save_config({"api_key": key})
-    return {"ok": True}
+    return {"ok": True, "settings": {"humanize_output": ag.humanize_output, "detect_ai_score": ag.detect_ai_score, "privacy_mode": bool(_load_config().get("privacy_mode", False)), "privacy_fraction": float(_load_config().get("privacy_fraction") or 0.05)}}
 
 # ---------- files / git / system ----------
 @app.get("/api/fs")
@@ -241,6 +254,18 @@ async def image_generate(req: Request):
     body = await req.json()
     import tools as T
     return {"result": await T.generate_image(body.get("prompt") or "", body.get("model") or None)}
+
+@app.post("/api/humanize")
+async def humanize(req: Request):
+    body = await req.json()
+    text = (body.get("text") or "").strip()
+    target = int(body.get("target") or 5)
+    if not text:
+        return JSONResponse({"ok": False, "error": "No text provided"}, status_code=400)
+    import privacy as P
+    raw = P.estimate_ai_score(text)
+    out, final = P.humanize_until(text, target=target)
+    return {"ok": True, "text": out, "ai_score_raw": raw, "ai_score": final, "target": target}
 
 @app.post("/api/whiteboard/create")
 async def whiteboard_create(req: Request):

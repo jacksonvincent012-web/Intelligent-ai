@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio, json, os, pathlib
 from openai import AsyncOpenAI
 import tools as T
+import privacy as P
 
 FREE_DEFAULT = "minimax/minimax-m3.1-flash:free"
 FALLBACKS = ["google/gemma-4-31b-it:free", "poolside/laguna-s-2.1:free", "recursive/flint-v1.0:free"]
@@ -46,6 +47,8 @@ class Agent:
         base = os.environ.get("V_MIND_API_BASE", "https://openrouter.ai/api/v1")
         self.client = AsyncOpenAI(api_key=key or "sk-placeholder", base_url=base)
         self._disabled = False
+        self.humanize_output = bool(cfg.get("humanize_output", False))
+        self.detect_ai_score = bool(cfg.get("detect_ai_score", False))
 
     async def run_stream(self, messages, fast=False, mode="ask"):
         import pathlib as _p
@@ -99,9 +102,23 @@ class Agent:
                             yield {"type": "notice", "content": f"⚠ empty — trying {nxt.split('/')[-1]}"}
                             continue
                         full = "⚠ Empty response."
-                    work.append({"role": "assistant", "content": full})
-                    yield {"type": "done", "content": full}
-                    messages.append({"role": "assistant", "content": full})
+                    content = full
+                    ai_score_raw = None
+                    ai_score = None
+                    if self.humanize_output and full.strip():
+                        human, final = P.humanize_until(full, target=5)
+                        content = human
+                        if self.detect_ai_score:
+                            ai_score_raw = P.estimate_ai_score(full)
+                            ai_score = final
+                    work.append({"role": "assistant", "content": content})
+                    done_ev = {"type": "done", "content": content}
+                    if ai_score_raw is not None:
+                        done_ev["ai_score_raw"] = ai_score_raw
+                    if ai_score is not None:
+                        done_ev["ai_score"] = ai_score
+                    yield done_ev
+                    messages.append({"role": "assistant", "content": content})
                     return
                 raw = [{"id": tc_acc[i]["id"], "type": "function", "function": tc_acc[i]["function"]} for i in sorted(tc_acc)]
                 work.append({"role": "assistant", "content": full, "tool_calls": raw})
