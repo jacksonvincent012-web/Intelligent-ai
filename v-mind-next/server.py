@@ -356,6 +356,11 @@ async def stt(req: Request):
         return {"ok": True, "text": text}
     return JSONResponse({"ok": False, "error": "STT unavailable: no speech engine configured"}, status_code=501)
 
+@app.post("/api/vision")
+async def vision(req: Request):
+    # Vision/multimodal is intentionally unavailable in the free-only v-mind-next build.
+    return JSONResponse({"ok": False, "error": "Vision/multimodal not available in this free-only build."}, status_code=501)
+
 @app.get("/api/processes")
 async def processes(filter: str = ""):
     import tools as T
