@@ -1,21 +1,65 @@
 """V-Mind Next — minimal, reliable prototype."""
 from __future__ import annotations
-import json, os, uuid
+import json, os, uuid, urllib.request
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
+from openai import AsyncOpenAI
 import agent as A
 import storage as S
 
 PORT = int(os.environ.get("V_MIND_PORT", "8010"))
+AUTH_TOKEN = os.environ.get("V_MIND_AUTH_TOKEN", "")
+CONFIG = Path.home() / ".v-mind" / "config.json"
+REMOTE_BASE = os.environ.get("V_MIND_API_BASE", "https://openrouter.ai/api/v1")
+OLLAMA_BASE = "http://127.0.0.1:11434/v1"
+
+
+def _load_config():
+    try:
+        return json.loads(CONFIG.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _save_config(upd):
+    cfg = _load_config(); cfg.update(upd)
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+def _local_models():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as r:
+            d = json.loads(r.read())
+        return [m["name"] for m in d.get("models", [])]
+    except Exception:
+        return []
+
 
 @asynccontextmanager
 async def lifespan(app):
     yield
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    # Localhost is trusted (opt-in auth only guards non-local access).
+    if AUTH_TOKEN and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        client = request.client.host if request.client else ""
+        if client not in ("127.0.0.1", "::1", "localhost"):
+            tok = request.headers.get("authorization", "")
+            if tok.lower().startswith("bearer "):
+                tok = tok[7:]
+            tok = tok or request.query_params.get("token", "")
+            if tok != AUTH_TOKEN:
+                return JSONResponse({"error": "unauthorized"}, status_code=401)
+    return await call_next(request)
+
 BASE = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
@@ -29,13 +73,9 @@ async def health():
 
 @app.get("/api/status")
 async def status():
-    import urllib.request
-    ollama = False
-    try:
-        urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2); ollama = True
-    except Exception:
-        pass
-    return {"backend": "remote", "model": A.get_agent().model, "ollama": ollama, "tools": len(__import__("tools").TOOLS)}
+    ag = A.get_agent()
+    return {"backend": ag.backend, "model": ag.model, "ollama": bool(_local_models()),
+            "tools": len(__import__("tools").TOOLS)}
 
 @app.get("/api/sessions")
 async def list_sessions():
@@ -55,7 +95,6 @@ async def del_session(sid):
 
 @app.post("/api/sessions")
 async def create_session(req: Request):
-    body = await req.json() if False else {}
     try: body = await req.json()
     except Exception: body = {}
     sid = body.get("id") or str(uuid.uuid4())
@@ -89,45 +128,68 @@ async def chat_stream(req: Request):
         msgs = [{"role": "system", "content": A.SYSTEM}] + msgs
     msgs.append({"role": "user", "content": msg})
 
+    # Auto-title brand-new sessions from the first user message.
+    try:
+        row = next((s for s in S.STORE.list() if s["id"] == sid), None)
+        if row and row["name"] in ("New chat", ""):
+            title = " ".join(msg.strip().split())[:40] or "New chat"
+            S.STORE.rename(sid, title)
+    except Exception:
+        pass
+
     async def evgen():
-        async for ev in A.get_agent().run_stream(msgs, fast=fast, mode=mode):
-            yield json.dumps(ev) + "\n"
-        S.STORE.save(sid, msgs)
+        try:
+            async for ev in A.get_agent().run_stream(msgs, fast=fast, mode=mode):
+                yield json.dumps(ev) + "\n"
+        finally:
+            # Always persist, even if the client disconnects mid-stream.
+            try:
+                S.STORE.save(sid, msgs)
+            except Exception:
+                pass
 
     return StreamingResponse(evgen(), media_type="text/event-stream")
 
 # ---------- settings / models ----------
 @app.get("/api/models")
 async def models():
-    import urllib.request
-    try:
-        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as r:
-            d = json.loads(r.read())
-        local = [m["name"] for m in d.get("models", [])]
-    except Exception:
-        local = []
-    return {"model": A.get_agent().model, "local_models": local, "free_models": A.FALLBACKS + [A.FREE_DEFAULT]}
+    ag = A.get_agent()
+    return {"model": ag.model, "backend": ag.backend,
+            "local_models": _local_models(),
+            "free_models": A.FALLBACKS + [A.FREE_DEFAULT]}
 
 @app.post("/api/models")
 async def set_model(req: Request):
     body = await req.json()
-    m = body.get("model", "")
-    if m:
-        A.get_agent().model = m
-        os.environ["V_MIND_MODEL"] = m
-        return {"ok": True, "model": m}
-    return JSONResponse({"ok": False, "error": "no model"}, status_code=400)
+    m = (body.get("model") or "").strip()
+    if not m:
+        return JSONResponse({"ok": False, "error": "no model"}, status_code=400)
+    ag = A.get_agent()
+    if m in _local_models():
+        ag.client = AsyncOpenAI(api_key="ollama", base_url=OLLAMA_BASE)
+        ag.backend = "local"
+    else:
+        key = os.environ.get("V_MIND_API_KEY") or _load_config().get("api_key") or "sk-placeholder"
+        ag.client = AsyncOpenAI(api_key=key, base_url=REMOTE_BASE)
+        ag.backend = "remote"
+    ag.model = m
+    os.environ["V_MIND_MODEL"] = m
+    _save_config({"model": m})
+    return {"ok": True, "model": m, "backend": ag.backend}
 
 @app.get("/api/settings")
 async def get_settings():
-    return {"model": A.get_agent().model, "temperature": 0.3, "backend": "auto"}
+    ag = A.get_agent()
+    return {"model": ag.model, "temperature": 0.3, "backend": ag.backend}
 
 @app.post("/api/settings")
 async def set_settings(req: Request):
     body = await req.json()
     if body.get("api_key"):
-        os.environ["V_MIND_API_KEY"] = body["api_key"]
-        A.get_agent().client.api_key = body["api_key"]
+        key = body["api_key"]
+        os.environ["V_MIND_API_KEY"] = key
+        A.get_agent().client.api_key = key
+        _save_config({"api_key": key})
     return {"ok": True}
 
 # ---------- files / git / system ----------
@@ -155,6 +217,21 @@ async def git_diff(path: str = ".", staged: bool = False):
 async def git_log(path: str = ".", n: int = 10):
     import tools as T
     return {"result": await T.git_log(path, n)}
+
+@app.post("/api/git/commit")
+async def git_commit(req: Request):
+    body = await req.json()
+    import tools as T
+    return {"result": await T.git_commit(body.get("path", "."), body.get("message", ""))}
+
+@app.post("/api/run")
+async def run_command(req: Request):
+    body = await req.json()
+    cmd = (body.get("cmd") or "").strip()
+    if not cmd:
+        return JSONResponse({"error": "cmd required"}, status_code=400)
+    import tools as T
+    return {"result": await T.run_command(cmd, timeout=int(body.get("timeout", 60)))}
 
 @app.get("/api/system")
 async def system():
@@ -187,11 +264,11 @@ async def mem_load():
 async def mem_save(req: Request):
     body = await req.json()
     import tools as T
-    return {"result": await T.save_memory(body.get("note", ""))}
+    return {"result": await T.write_memory(body.get("note", ""))}
 
 # ---------- export ----------
 @app.get("/api/sessions/{sid}/export")
-async def export_session(sid):
+async def export_session(sid, download: bool = False):
     msgs = S.STORE.load(sid)
     if msgs is None:
         return JSONResponse({"error": "not found"}, status_code=404)
@@ -199,4 +276,8 @@ async def export_session(sid):
     for m in msgs:
         if m["role"] in ("user", "assistant"):
             lines.append(f"## {m['role'].upper()}\n{m['content']}\n")
-    return {"markdown": "\n".join(lines)}
+    md = "\n".join(lines)
+    if download:
+        return Response(md, media_type="text/markdown",
+                        headers={"Content-Disposition": f'attachment; filename="chat-{sid}.md"'})
+    return {"markdown": md}

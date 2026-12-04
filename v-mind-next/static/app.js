@@ -23,7 +23,7 @@ async function loadSessions() {
 
 function renderSessions() {
   $('session-list').innerHTML = sessions.map(s =>
-    `<div class="session ${s.id===active?'active':''}" onclick="openSession('${s.id}')">
+    `<div class="session ${s.id===active?'active':''}" onclick="openSession('${s.id}')" ondblclick="renameSession('${s.id}')" title="Double-click to rename">
        <span>${esc(s.name||'New chat')}</span>
        <button class="del" onclick="event.stopPropagation();deleteSession('${s.id}')">✕</button>
      </div>`).join('') || '<div style="color:#6b7280;font-size:12px;padding:8px">No sessions yet</div>';
@@ -63,6 +63,25 @@ async function deleteSession(id) {
     else newSession();
   }
   renderSessions();
+}
+
+async function renameSession(id) {
+  const cur = sessions.find(s => s.id === id);
+  const name = prompt('Rename chat', cur ? (cur.name || 'New chat') : '');
+  if (!name || !name.trim()) return;
+  await fetch('/api/sessions/' + encodeURIComponent(id) + '/rename', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:name.trim()})
+  });
+  if (cur) cur.name = name.trim();
+  renderSessions();
+}
+
+async function refreshSessionNames() {
+  try {
+    const r = await fetch('/api/sessions'); const d = await r.json();
+    sessions = (d.sessions || []).sort((a,b) => (b.updated_at||0)-(a.updated_at||0));
+    renderSessions();
+  } catch (e) {}
 }
 
 function addMsg(text, role) {
@@ -118,6 +137,7 @@ async function send() {
     btn.disabled = false;
     input.focus();
     updateCtx();
+    refreshSessionNames();
   }
 }
 
@@ -155,24 +175,28 @@ async function gitStatus() { const p=$('gpath').value.trim()||'.'; const r=await
 async function gitDiff() { const p=$('gpath').value.trim()||'.'; const r=await fetch('/api/git/diff?path='+encodeURIComponent(p)); const d=await r.json(); $('gout').textContent=d.result; }
 async function gitLog() { const p=$('gpath').value.trim()||'.'; const r=await fetch('/api/git/log?path='+encodeURIComponent(p)); const d=await r.json(); $('gout').textContent=d.result; }
 async function gitCommit() {
-  const p=$('gpath').value.trim()||'.';
-  const m=$('gmsg').value.trim();
+  const p = $('gpath').value.trim() || '.';
+  const m = $('gmsg').value.trim();
   if (!m) { alert('commit message required'); return; }
-  const r=await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'commit all changes with message: '+m, session_id:sid, mode:'code'})});
-  // simpler: call git via terminal tool through chat; instead do direct:
-  const r2 = await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'Use git_commit tool to commit all changes in '+p+' with message "'+m+'"',session_id:sid,mode:'code'})});
-  const reader=r2.body.getReader(); const dec=new TextDecoder(); let buf='';
-  while(true){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()||'';for(const l of lines){if(!l.trim())continue;try{const ev=JSON.parse(l);if(ev.type==='done')$('gout').textContent=ev.content}catch(e){}}}
+  $('gout').textContent = 'Committing…';
+  try {
+    const r = await fetch('/api/git/commit', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({path:p, message:m})});
+    const d = await r.json();
+    $('gout').textContent = d.result || d.error || '';
+    $('gmsg').value = '';
+    gitStatus();
+  } catch (e) { $('gout').textContent = 'Error: ' + e.message; }
 }
 
 // ---------- terminal ----------
 async function runTerm() {
   const cmd = $('tcmd').value.trim(); if (!cmd) return;
   $('tout').textContent = 'Running…';
-  const r = await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'Run this command and show output: '+cmd, session_id:sid, mode:'code'})});
-  const reader=r.body.getReader(); const dec=new TextDecoder(); let buf=''; let out='';
-  while(true){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()||'';for(const l of lines){if(!l.trim())continue;try{const ev=JSON.parse(l);if(ev.type==='token')out+=ev.content;else if(ev.type==='done'){if(ev.content&&!out)out=ev.content;$('tout').textContent=out}}catch(e){}}}
-  if (out) $('tout').textContent = out;
+  try {
+    const r = await fetch('/api/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cmd})});
+    const d = await r.json();
+    $('tout').textContent = d.result || d.error || '';
+  } catch (e) { $('tout').textContent = 'Error: ' + e.message; }
 }
 
 // ---------- system ----------
@@ -231,7 +255,16 @@ async function loadMem() {
 async function exportChat() {
   const r = await fetch('/api/sessions/' + encodeURIComponent(sid) + '/export');
   const d = await r.json();
-  $('exportout').textContent = d.markdown || d.error || '';
+  const md = d.markdown || d.error || '';
+  $('exportout').textContent = md;
+  if (d.markdown) {
+    const blob = new Blob([md], {type:'text/markdown'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'chat-' + sid + '.md';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(a.href);
+  }
 }
 
 // ---------- status ----------

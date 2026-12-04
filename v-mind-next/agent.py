@@ -17,18 +17,29 @@ MODES = {
     "vibe": "\nMode: VIBE — creative, free-form, brainstorm.",
 }
 
+MAX_HISTORY = 24
+
+def _trim(msgs, limit=MAX_HISTORY):
+    """Keep the system prompt + the last `limit` non-system messages at a safe boundary."""
+    sys = [m for m in msgs if m.get("role") == "system"]
+    rest = [m for m in msgs if m.get("role") != "system"]
+    if len(rest) <= limit:
+        return list(msgs)
+    rest = rest[-limit:]
+    while rest and rest[0].get("role") == "tool":
+        rest.pop(0)
+    return sys + rest
+
+
 class Agent:
     def __init__(self, backend="auto"):
         self.backend = backend
-        self.model = os.environ.get("V_MIND_MODEL", FREE_DEFAULT)
-        key = ""
         try:
-            cfg = json.loads((pathlib.Path.home() / ".v-mind" / "config.json").read_text())
-            key = cfg.get("api_key", "")
+            cfg = json.loads((pathlib.Path.home() / ".v-mind" / "config.json").read_text(encoding="utf-8"))
         except Exception:
-            key = os.environ.get("V_MIND_API_KEY", "")
-        if not key:
-            key = os.environ.get("V_MIND_API_KEY", "")
+            cfg = {}
+        self.model = os.environ.get("V_MIND_MODEL") or cfg.get("model") or FREE_DEFAULT
+        key = cfg.get("api_key") or os.environ.get("V_MIND_API_KEY", "")
         base = os.environ.get("V_MIND_API_BASE", "https://openrouter.ai/api/v1")
         self.client = AsyncOpenAI(api_key=key or "sk-placeholder", base_url=base)
         self._disabled = False
@@ -41,7 +52,7 @@ class Agent:
             if mp.exists(): mem = mp.read_text(encoding="utf-8")[:1500]
         except Exception: pass
         sys_text = SYSTEM + MODES.get(mode, "") + (("\n\nMemory:\n" + mem) if mem else "")
-        work = [m for m in messages]
+        work = _trim([m for m in messages])
         if not work or work[0].get("role") != "system":
             work = [{"role": "system", "content": sys_text}] + work
         else:

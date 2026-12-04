@@ -112,8 +112,15 @@ async def git_log(path=".", n=10):
 
 async def git_commit(path=".", message=""):
     if not message: return "Error: message required"
-    r = await run_command(f'git -C {path} add -A && git -C {path} commit -m "{message}"')
-    return r
+    try:
+        # Stage only tracked changes (-u) so large/untracked files are never swept in.
+        subprocess.run(["git", "-C", path, "add", "-u"], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["git", "-C", path, "commit", "-m", message], capture_output=True, text=True, timeout=60)
+        out = (r.stdout or "") + (r.stderr or "")
+        return (out.strip()[:5000] or "(no output)") + (f"\n[exit {r.returncode}]" if r.returncode else "")
+    except subprocess.TimeoutExpired:
+        return "Error: git commit timed out"
+    except Exception as e: return f"Error: {e}"
 
 # ---------- web ----------
 async def web_search(query):
@@ -164,7 +171,11 @@ async def clipboard_read():
 async def clipboard_write(text):
     try:
         if os.name == "nt":
-            subprocess.run(["powershell", "-c", f"Set-Clipboard -Value '{text}'"], timeout=10)
+            env = {**os.environ, "VM_CLIP_TEXT": text}
+            subprocess.run(
+                ["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $env:VM_CLIP_TEXT"],
+                timeout=10, env=env,
+            )
             return "Copied to clipboard"
         return "Not supported"
     except Exception as e: return f"Error: {e}"
@@ -181,6 +192,14 @@ async def save_memory(note):
 async def load_memory():
     try:
         return _MEM.read_text(encoding="utf-8") if _MEM.exists() else "(empty)"
+    except Exception as e: return f"Error: {e}"
+
+async def write_memory(text):
+    try:
+        _MEM.parent.mkdir(parents=True, exist_ok=True)
+        body = (text or "").strip()
+        _MEM.write_text(body + ("\n" if body else ""), encoding="utf-8")
+        return "Memory saved"
     except Exception as e: return f"Error: {e}"
 
 # ---------- register ----------
