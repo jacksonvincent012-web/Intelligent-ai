@@ -43,6 +43,13 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("model", r.json())
 
+    def test_tunnel_status(self):
+        r = self.client.get("/api/tunnel/status")
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertIn("installed", d)
+        self.assertIn("running", d)
+
     def test_humanize_endpoint(self):
         r = self.client.post("/api/humanize", json={"text": "It is important to note that this is significant. Furthermore, many experts believe it is crucial."})
         self.assertEqual(r.status_code, 200)
