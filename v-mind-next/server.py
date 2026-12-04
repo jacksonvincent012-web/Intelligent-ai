@@ -236,6 +236,12 @@ async def run_command(req: Request):
     import tools as T
     return {"result": await T.run_command(cmd, timeout=int(body.get("timeout", 60)))}
 
+@app.post("/api/image/generate")
+async def image_generate(req: Request):
+    body = await req.json()
+    import tools as T
+    return {"result": await T.generate_image(body.get("prompt") or "", body.get("model") or None)}
+
 @app.get("/api/system")
 async def system():
     import tools as T

@@ -237,6 +237,30 @@ async def write_memory(text):
         return "Memory saved"
     except Exception as e: return f"Error: {e}"
 
+IMAGE_GEN_BASE = os.environ.get("V_MIND_IMAGE_BASE", "https://openrouter.ai/api/v1")
+IMAGE_GEN_MODEL = os.environ.get("V_MIND_IMAGE_MODEL", "bytedance-seed/seedream-4.5")
+
+async def generate_image(prompt, model=None):
+    try:
+        if not (prompt or "").strip():
+            return "Error: prompt required"
+        async with httpx.AsyncClient(timeout=90, headers={"User-Agent":"Mozilla/5.0"}) as c:
+            r = await c.post(f"{IMAGE_GEN_BASE}/images", json={"model": model or IMAGE_GEN_MODEL, "prompt": prompt.strip()})
+        if r.status_code != 200:
+            return f"Error: image generation failed ({r.status_code}) " + str(r.json().get("error") or r.text[:300])
+        data = r.json() or {}
+        img = data.get("data") or [{}]
+        if isinstance(img, list) and img:
+            img = img[0]
+        url = img.get("url") or data.get("url") or ""
+        b64 = img.get("b64_json") or ""
+        if b64:
+            return f"Image generated (b64_json, {len(b64)} chars): data:image/png;base64,{b64}"
+        if url:
+            return f"Image generated: {url}"
+        return "Error: no image returned"
+    except Exception as e: return f"Error: {e}"
+
 # ---------- register ----------
 register("read_file", "Read a file's contents", {"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}, read_file)
 register("write_file", "Write/overwrite a file", {"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}, write_file)
@@ -258,5 +282,7 @@ register("clipboard_read", "Read clipboard", {"type":"object","properties":{}}, 
 register("clipboard_write", "Write to clipboard", {"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}, clipboard_write)
 register("save_memory", "Save a note to long-term memory", {"type":"object","properties":{"note":{"type":"string"}},"required":["note"]}, save_memory)
 register("load_memory", "Load long-term memory", {"type":"object","properties":{}}, load_memory)
+
+register("generate_image", "Generate an image from a text prompt", {"type":"object","properties":{"prompt":{"type":"string"},"model":{"type":"string"}},"required":["prompt"]}, generate_image)
 
 OPENAI_TOOLS = [{"type":"function","function":{"name":t.name,"description":t.description,"parameters":t.parameters}} for t in TOOLS.values()]
