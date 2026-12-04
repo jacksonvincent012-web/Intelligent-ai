@@ -1,6 +1,6 @@
 """V-Mind Next — minimal, reliable prototype."""
 from __future__ import annotations
-import json, os, uuid, urllib.request
+import json, os, uuid, urllib.request, io
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -327,8 +327,26 @@ async def tts(req: Request):
 
 @app.post("/api/stt")
 async def stt(req: Request):
-    # Best-effort: accepts {"text": "..."} as a fallback/manual transcript,
-    # or returns unavailable when no speech engine is wired.
+    # Best-effort: accepts {"text":"..."} fallback, or multipart/form audio file field "audio".
+    ctype = (req.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in ctype:
+        try:
+            form = await req.form()
+            up = form.get("audio") or form.get("file")
+            if up is None:
+                return JSONResponse({"ok": False, "error": "audio file required"}, status_code=400)
+            data = await up.read()
+            try:
+                import speech_recognition as sr
+                r = sr.Recognizer()
+                with sr.AudioFile(io.BytesIO(data)) as source:
+                    audio = r.record(source)
+                text = r.recognize_google(audio)
+                return {"ok": True, "text": text}
+            except Exception as e:
+                return JSONResponse({"ok": False, "error": f"STT unavailable: {e}"}, status_code=501)
+        except Exception as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
     try:
         body = await req.json()
     except Exception:
