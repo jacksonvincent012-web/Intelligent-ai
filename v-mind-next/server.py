@@ -294,6 +294,22 @@ async def system():
     import tools as T
     return {"result": await T.system_info()}
 
+@app.get("/api/tunnel/status")
+async def tunnel_status():
+    import shutil, subprocess
+    exe = shutil.which("cloudflared")
+    running = False
+    try:
+        if os.name == "nt":
+            r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq cloudflared.exe"], capture_output=True, text=True, timeout=10)
+            running = "cloudflared.exe" in (r.stdout or "").lower()
+        else:
+            r = subprocess.run(["pgrep", "-f", "cloudflared"], capture_output=True, text=True, timeout=10)
+            running = r.returncode == 0
+    except Exception:
+        pass
+    return {"installed": bool(exe), "running": running, "path": exe or ""}
+
 @app.get("/api/processes")
 async def processes(filter: str = ""):
     import tools as T
