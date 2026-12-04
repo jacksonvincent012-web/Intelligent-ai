@@ -18,6 +18,9 @@ MODES = {
 }
 
 MAX_HISTORY = 24
+MAX_TURNS = 8
+DEFAULT_MAX_TOKENS = 1024
+FAST_MAX_TOKENS = 512
 
 def _trim(msgs, limit=MAX_HISTORY):
     """Keep the system prompt + the last `limit` non-system messages at a safe boundary."""

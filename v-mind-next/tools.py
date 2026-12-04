@@ -1,6 +1,20 @@
 """Curated tool set — broad but bounded. ~24 tools, not 296."""
 from __future__ import annotations
 import os, subprocess, json, pathlib, httpx, re, shutil, datetime
+
+MAX_READ_CHARS = 30000
+MAX_TOOL_RESULT_CHARS = 4000
+MAX_CMD_OUTPUT_CHARS = 5000
+DEFAULT_TIMEOUT = 60
+MAX_LISTED_ENTRIES = 100
+MAX_TREE_ENTRIES = 300
+MAX_HIT_LINES = 120
+MAX_WEB_HITS = 6
+MAX_BLOCKED_CMD_CHARS = 200
+MAX_FETCH_CHARS = 30000
+MAX_FETCH_TEXT_CHARS = 30000
+MAX_PROC_LINES = 40
+MAX_SNIPPET_CHARS = 200
 from dataclasses import dataclass
 
 @dataclass
@@ -17,7 +31,7 @@ async def read_file(path):
     try:
         p = pathlib.Path(path).expanduser()
         data = p.read_bytes()
-        try: return data.decode("utf-8")[:30000]
+        try: return data.decode("utf-8")[:MAX_READ_CHARS]
         except UnicodeDecodeError: return f"[binary file, {len(data)} bytes]"
     except Exception as e: return f"Error: {e}"
 
@@ -40,7 +54,7 @@ async def list_dir(path="."):
     try:
         p = pathlib.Path(path).expanduser()
         items = sorted(p.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
-        return "\n".join(("📁 " if i.is_dir() else "📄 ") + i.name for i in items[:100]) or "(empty)"
+        return "\n".join(("📁 " if i.is_dir() else "📄 ") + i.name for i in items[:MAX_LISTED_ENTRIES]) or "(empty)"
     except Exception as e: return f"Error: {e}"
 
 async def file_tree(path=".", depth=3):
@@ -56,7 +70,7 @@ async def file_tree(path=".", depth=3):
                     if i.is_dir(): walk(i, pref + "  ", lvl + 1)
             except PermissionError: pass
         walk(p, "", 0)
-        return "\n".join(out[:300]) or "(empty)"
+        return "\n".join(out[:MAX_TREE_ENTRIES]) or "(empty)"
     except Exception as e: return f"Error: {e}"
 
 async def search_files(path, pattern, glob="**/*"):
@@ -68,7 +82,7 @@ async def search_files(path, pattern, glob="**/*"):
             try:
                 for i, line in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
                     if re.search(pattern, line):
-                        hits.append(f"{f}:{i}: {line.strip()[:120]}")
+                        hits.append(f"{f}:{i}: {line.strip()[:MAX_HIT_LINES]}")
                         if len(hits) >= 40: break
             except Exception: pass
             if len(hits) >= 40: break
@@ -102,7 +116,7 @@ _DANGEROUS_RE2 = __import__("re").compile(
 
 _BLOCKED_LOG = pathlib.Path.home() / ".v-mind-next" / "blocked.log"
 
-async def run_command(cmd, timeout=60):
+async def run_command(cmd, timeout=DEFAULT_TIMEOUT):
     if _DANGEROUS_RE2.search(cmd or ""):
         try:
             _BLOCKED_LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -114,7 +128,7 @@ async def run_command(cmd, timeout=60):
     try:
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
         out = (r.stdout or "") + (r.stderr or "")
-        return (out[:5000] or "(no output)") + (f"\n[exit {r.returncode}]" if r.returncode else "")
+        return (out[:MAX_CMD_OUTPUT_CHARS] or "(no output)") + (f"\n[exit {r.returncode}]" if r.returncode else "")
     except subprocess.TimeoutExpired: return f"Error: timed out ({timeout}s)"
     except Exception as e: return f"Error: {e}"
 
@@ -136,7 +150,7 @@ async def git_commit(path=".", message=""):
         subprocess.run(["git", "-C", path, "add", "-u"], capture_output=True, text=True, timeout=60)
         r = subprocess.run(["git", "-C", path, "commit", "-m", message], capture_output=True, text=True, timeout=60)
         out = (r.stdout or "") + (r.stderr or "")
-        return (out.strip()[:5000] or "(no output)") + (f"\n[exit {r.returncode}]" if r.returncode else "")
+        return (out.strip()[:MAX_CMD_OUTPUT_CHARS] or "(no output)") + (f"\n[exit {r.returncode}]" if r.returncode else "")
     except subprocess.TimeoutExpired:
         return "Error: git commit timed out"
     except Exception as e: return f"Error: {e}"
@@ -147,7 +161,7 @@ async def web_search(query):
         async with httpx.AsyncClient(timeout=15, headers={"User-Agent":"Mozilla/5.0"}) as c:
             r = await c.get("https://duckduckgo.com/html/", params={"q": query})
         hits = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, re.S)
-        return "\n".join(re.sub(r"<[^>]+>", "", h).strip()[:200] for h in hits[:6]) or "No results"
+        return "\n".join(re.sub(r"<[^>]+>", "", h).strip()[:MAX_SNIPPET_CHARS] for h in hits[:MAX_WEB_HITS]) or "No results"
     except Exception as e: return f"Error: {e}"
 
 async def fetch_url(url):
@@ -155,13 +169,13 @@ async def fetch_url(url):
         async with httpx.AsyncClient(timeout=20, headers={"User-Agent":"Mozilla/5.0"}, follow_redirects=True) as c:
             r = await c.get(url)
         text = r.text
-        if len(text) > 30000:
-            text = text[:30000]
+        if len(text) > MAX_FETCH_CHARS:
+            text = text[:MAX_FETCH_CHARS]
         # strip tags roughly
         text = re.sub(r"<script.*?</script>", "", text, flags=re.S)
         text = re.sub(r"<style.*?</style>", "", text, flags=re.S)
         text = re.sub(r"<[^>]+>", " ", text)
-        return re.sub(r"\s+", " ", text).strip()[:6000]
+        return re.sub(r"\s+", " ", text).strip()[:MAX_FETCH_TEXT_CHARS]
     except Exception as e: return f"Error: {e}"
 
 # ---------- system ----------
@@ -177,8 +191,8 @@ async def list_processes(filter=""):
             r = await run_command("ps aux")
         if filter:
             lines = [l for l in r.splitlines() if filter.lower() in l.lower()]
-            return "\n".join(lines[:40]) or "No matches"
-        return "\n".join(r.splitlines()[:40])
+            return "\n".join(lines[:MAX_PROC_LINES]) or "No matches"
+        return "\n".join(r.splitlines()[:MAX_PROC_LINES])
     except Exception as e: return f"Error: {e}"
 
 async def clipboard_read():
