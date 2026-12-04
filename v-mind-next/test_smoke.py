@@ -24,6 +24,14 @@ class ToolTests(unittest.TestCase):
         out = asyncio.run(T.git_commit(".", ""))
         self.assertIn("message required", out)
 
+    def test_blocked_writes_audit_log(self):
+        import pathlib as pl
+        logp = pl.Path.home() / ".v-mind-next" / "blocked.log"
+        out = asyncio.run(T.run_command("shutdown"))
+        self.assertIn("blocked", out.lower())
+        self.assertTrue(logp.exists())
+        self.assertIn("BLOCKED", logp.read_text(errors="ignore"))
+
 
 class AgentTests(unittest.TestCase):
     def test_trim_keeps_system_and_tail(self):

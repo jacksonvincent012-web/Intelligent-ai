@@ -1,6 +1,6 @@
 """Curated tool set — broad but bounded. ~24 tools, not 296."""
 from __future__ import annotations
-import os, subprocess, json, pathlib, httpx, re, shutil
+import os, subprocess, json, pathlib, httpx, re, shutil, datetime
 from dataclasses import dataclass
 
 @dataclass
@@ -100,8 +100,16 @@ _DANGEROUS_RE2 = __import__("re").compile(
     __import__("re").IGNORECASE,
 )
 
+_BLOCKED_LOG = pathlib.Path.home() / ".v-mind-next" / "blocked.log"
+
 async def run_command(cmd, timeout=60):
     if _DANGEROUS_RE2.search(cmd or ""):
+        try:
+            _BLOCKED_LOG.parent.mkdir(parents=True, exist_ok=True)
+            with _BLOCKED_LOG.open("a", encoding="utf-8") as f:
+                f.write(datetime.datetime.now().isoformat() + " BLOCKED " + (cmd or "")[:200] + "\n")
+        except Exception:
+            pass
         return "ERROR: blocked potentially destructive command."
     try:
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
