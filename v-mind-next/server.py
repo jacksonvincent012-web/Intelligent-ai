@@ -325,6 +325,19 @@ async def tts(req: Request):
     except Exception as e:
         return JSONResponse({"ok": False, "error": f"TTS unavailable: {e}"}, status_code=501)
 
+@app.post("/api/stt")
+async def stt(req: Request):
+    # Best-effort: accepts {"text": "..."} as a fallback/manual transcript,
+    # or returns unavailable when no speech engine is wired.
+    try:
+        body = await req.json()
+    except Exception:
+        body = {}
+    text = (body.get("text") or "").strip()
+    if text:
+        return {"ok": True, "text": text}
+    return JSONResponse({"ok": False, "error": "STT unavailable: no speech engine configured"}, status_code=501)
+
 @app.get("/api/processes")
 async def processes(filter: str = ""):
     import tools as T
