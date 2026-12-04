@@ -310,6 +310,21 @@ async def tunnel_status():
         pass
     return {"installed": bool(exe), "running": running, "path": exe or ""}
 
+@app.post("/api/tts")
+async def tts(req: Request):
+    body = await req.json()
+    text = (body.get("text") or "").strip()
+    if not text:
+        return JSONResponse({"error": "text required"}, status_code=400)
+    try:
+        import pyttsx3
+        engine = pyttsx3.init()
+        engine.say(text)
+        engine.runAndWait()
+        return {"ok": True}
+    except Exception as e:
+        return JSONResponse({"ok": False, "error": f"TTS unavailable: {e}"}, status_code=501)
+
 @app.get("/api/processes")
 async def processes(filter: str = ""):
     import tools as T
