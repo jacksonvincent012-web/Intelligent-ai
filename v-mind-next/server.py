@@ -221,8 +221,11 @@ async def git_log(path: str = ".", n: int = 10):
 @app.post("/api/git/commit")
 async def git_commit(req: Request):
     body = await req.json()
+    message = (body.get("message") or "").strip()
+    if not message:
+        return JSONResponse({"error": "message required"}, status_code=400)
     import tools as T
-    return {"result": await T.git_commit(body.get("path", "."), body.get("message", ""))}
+    return {"result": await T.git_commit(body.get("path", "."), message)}
 
 @app.post("/api/run")
 async def run_command(req: Request):
