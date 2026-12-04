@@ -63,9 +63,20 @@ class Agent:
             work = [{"role": "system", "content": sys_text}] + work
         else:
             work[0] = {"role": "system", "content": sys_text}
+        # Privacy mode: redact the latest user message before it leaves the machine.
+        try:
+            cfgp = json.loads((pathlib.Path.home() / ".v-mind" / "config.json").read_text(encoding="utf-8"))
+        except Exception:
+            cfgp = {}
+        if cfgp.get("privacy_mode"):
+            frac = float(cfgp.get("privacy_fraction") or 0.05)
+            for m in reversed(work):
+                if m.get("role") == "user" and isinstance(m.get("content"), str):
+                    m["content"] = P.redact_to_fraction(m["content"], frac)
+                    break
         user_text = next((m["content"] for m in reversed(work) if m["role"] == "user"), "")
         tools = T.OPENAI_TOOLS if not self._disabled else None
-        max_tokens = 512 if fast else 1024
+        max_tokens = FAST_MAX_TOKENS if fast else DEFAULT_MAX_TOKENS
         candidates = [self.model] + [m for m in FALLBACKS if m != self.model]
         used = set()
         model = candidates[0]
