@@ -75,17 +75,28 @@ async def search_files(path, pattern, glob="**/*"):
         return "\n".join(hits) or "No matches"
     except Exception as e: return f"Error: {e}"
 
-async def delete_file(path):
+async def delete_file(path, confirm=False):
     try:
         p = pathlib.Path(path).expanduser()
+        if not confirm:
+            return "Error: destructive delete requires user confirmation."
         if p.is_dir(): shutil.rmtree(p)
         else: p.unlink()
         return f"Deleted {p}"
     except Exception as e: return f"Error: {e}"
 
 # ---------- shell ----------
+# Hardened destructive-command blocklist (broad, word-bounded).
 _DANGEROUS_RE2 = __import__("re").compile(
-    r"rm\s+-rf\s+/\s*$|rm\s+-rf\s+/\*|mkfs\.|dd\s+if=.*of=/dev/|format\s+[a-zA-Z]:|reg\s+delete|bcdedit",
+    r"\brm\s+-rf\b|\brm\s+-rf\s+/\s*$|\brm\s+-rf\s+/\*|\bshred\s+-u\b|"
+    r"\bmkfs\b|\bdd\b|"
+    r"\bformat\s+[a-zA-Z]:|\breg\s+delete\b|\bbcdedit\b|"
+    r"\bshutdown\b|\bpoweroff\b|\breboot\b|"
+    r"\bdel\s+/f\b|"
+    r"\btakeown\b|\bicacls\b|"
+    r"\bgit\s+push\s+(?:--force|-f)\b|"
+    r"\bgit\s+reset\s+--hard\b|"
+    r"\bgit\s+clean\b",
     __import__("re").IGNORECASE,
 )
 
@@ -209,7 +220,7 @@ register("edit_file", "Replace first occurrence of old text with new", {"type":"
 register("list_dir", "List directory contents", {"type":"object","properties":{"path":{"type":"string"}}}, list_dir)
 register("file_tree", "Show directory tree", {"type":"object","properties":{"path":{"type":"string"},"depth":{"type":"integer"}}}, file_tree)
 register("search_files", "Regex search across files", {"type":"object","properties":{"path":{"type":"string"},"pattern":{"type":"string"},"glob":{"type":"string"}},"required":["path","pattern"]}, search_files)
-register("delete_file", "Delete a file or folder", {"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}, delete_file)
+register("delete_file", "Delete a file or folder (requires user confirmation)", {"type":"object","properties":{"path":{"type":"string"},"confirm":{"type":"boolean"}},"required":["path","confirm"]}, delete_file)
 register("run_command", "Run a shell command (60s timeout)", {"type":"object","properties":{"cmd":{"type":"string"},"timeout":{"type":"integer"}},"required":["cmd"]}, run_command)
 register("git_status", "Git status", {"type":"object","properties":{"path":{"type":"string"}}}, git_status)
 register("git_diff", "Git diff", {"type":"object","properties":{"path":{"type":"string"},"staged":{"type":"boolean"}}}, git_diff)
