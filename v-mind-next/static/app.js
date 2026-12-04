@@ -195,6 +195,24 @@ async function saveWhiteboard() {
   const d = await r.json(); $('wb-out').textContent = d.result || d.error || ''; loadWhiteboards();
 }
 
+let _rec = null;
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert('Speech recognition not supported in this browser.'); return; }
+  if (_rec) { _rec.stop(); _rec = null; $('mic').textContent = 'Mic'; return; }
+  _rec = new SR();
+  _rec.lang = 'en-US';
+  _rec.interimResults = false;
+  _rec.onresult = (e) => {
+    const t = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
+    if (t) { $('input').value = (($('input').value + ' ' + t).trim()); }
+  };
+  _rec.onend = () => { _rec = null; $('mic').textContent = 'Mic'; };
+  _rec.onerror = () => { _rec = null; $('mic').textContent = 'Mic'; };
+  $('mic').textContent = 'Stop';
+  _rec.start();
+}
+
 function showView(v) {
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
   document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
