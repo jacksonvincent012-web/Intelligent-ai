@@ -141,6 +141,35 @@ async function send() {
   }
 }
 
+async function genImage() {
+  const prompt = window.prompt('Image prompt:');
+  if (!prompt) return;
+  const r = await fetch('/api/image/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({prompt})});
+  const d = await r.json();
+  const res = d.result || d.error || '';
+  if (res.startsWith('Image generated:')) {
+    const url = res.replace('Image generated: ', '');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant';
+    wrap.innerHTML = `<div class="av">V</div><div class="bubble"><img src="${url}" style="max-width:100%;border-radius:8px;margin-top:6px;" /></div>`;
+    $('chat').appendChild(wrap);
+    $('chat').scrollTop = $('chat').scrollHeight;
+  } else if (res.startsWith('[b64_json')) {
+    const b64 = res.split('data:image/png;base64,')[1] || '';
+    const img = document.createElement('img');
+    img.src = 'data:image/png;base64,' + b64;
+    img.style.maxWidth = '100%';
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant';
+    wrap.innerHTML = `<div class="av">V</div><div class="bubble"></div>`;
+    wrap.querySelector('.bubble').appendChild(img);
+    $('chat').appendChild(wrap);
+    $('chat').scrollTop = $('chat').scrollHeight;
+  } else {
+    const n = document.createElement('div'); n.className = 'notice'; n.textContent = res; $('chat').appendChild(n); $('chat').scrollTop = $('chat').scrollHeight;
+  }
+}
+
 function showView(v) {
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
   document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
