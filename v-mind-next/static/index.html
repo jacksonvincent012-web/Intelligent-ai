@@ -107,6 +107,10 @@
         <button onclick="saveKey()">Save key</button>
         <h3>Local models (Ollama)</h3>
         <pre id="localmodels" class="out"></pre>
+        <h3>Privacy / Anti-AI</h3>
+        <label><input type="checkbox" id="humanize" onchange="savePrivacy()"> Humanize output</label>
+        <label><input type="checkbox" id="detectai" onchange="savePrivacy()"> Detect AI score</label>
+        <label><input type="checkbox" id="privmode" onchange="savePrivacy()"> Privacy mode (redact outgoing)</label>
         <h3>Memory</h3>
         <textarea id="mem" rows="6" placeholder="Notes saved across sessions"></textarea>
         <button onclick="saveMem()">Save memory</button>

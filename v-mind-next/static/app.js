@@ -284,6 +284,7 @@ async function loadSettings() {
   // local models
   $('localmodels').textContent = (d.local_models||[]).join('\n') || '(none)';
   loadMem();
+  loadPrivacySettings();
 }
 async function setModel(m) {
   await fetch('/api/models', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m})});
@@ -297,6 +298,19 @@ async function saveKey() {
   alert('Key saved');
   checkStatus();
 }
+async function loadPrivacySettings() {
+  try {
+    const r = await fetch('/api/settings'); const d = await r.json();
+    $('humanize').checked = !!d.humanize_output;
+    $('detectai').checked = !!d.detect_ai_score;
+    $('privmode').checked = !!d.privacy_mode;
+  } catch (e) {}
+}
+async function savePrivacy() {
+  await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({humanize_output: $('humanize').checked, detect_ai_score: $('detectai').checked, privacy_mode: $('privmode').checked})});
+}
+
 async function saveMem() {
   await fetch('/api/memory', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({note:$('mem').value})});
   alert('Memory saved');
