@@ -2,6 +2,10 @@
 $ErrorActionPreference = "SilentlyContinue"
 Set-Location $PSScriptRoot
 
+# Use the same interpreter as the V-Mind tray startup entry (3.14 has all deps).
+$pythonExe = "C:\Users\HP\AppData\Local\Programs\Python\Python314\python.exe"
+if (-not (Test-Path $pythonExe)) { $pythonExe = "python" }
+
 $port = if ($env:V_MIND_PORT) { $env:V_MIND_PORT } else { "8001" }
 $url = "http://127.0.0.1:$port"
 $env:V_MIND_PORT = $port
@@ -20,7 +24,7 @@ while ($true) {
 
     if (-not $alive) {
         Write-Host "$(Get-Date -Format 'HH:mm:ss') server down - restarting..."
-        Start-Process -FilePath "python" `
+        Start-Process -FilePath $pythonExe `
             -ArgumentList "run_server.py --no-open" `
             -WorkingDirectory $PSScriptRoot `
             -WindowStyle Hidden

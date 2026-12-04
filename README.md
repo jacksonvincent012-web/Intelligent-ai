@@ -145,6 +145,19 @@ AM SORRY NO CODE FOR U TO CLONE😁
 
 ---
 
+## Upgraded to Best Version
+
+This build has been upgraded to the **best version** with the following additions:
+
+- **Vibe mode** in the mode toggle (Ask / Code / Arch / Vibe) for creative, free-form chat.
+- **New Panel** button to open parallel conversations in separate tabs.
+- **Export Chat** (⬇) downloads the current session as Markdown.
+- **Doc Generator** (📄) turns pasted questions into a Word (.docx) with answers.
+- **Model picker now switches backend** — selecting an Ollama model (e.g. `qwen2.5:latest`) actually activates Local mode.
+- **Answer style** mirrors a helpful expert assistant: one-line answer, then 2-5 concise points, code blocks, no filler.
+- **Security hardening**: destructive shell commands are blocked; sessions export endpoint added.
+- **Server-side sessions** wired into the sidebar; context token counter live.
+
 ## License
 
 Licensed under the Apache License, Version 2.0 (the "License");

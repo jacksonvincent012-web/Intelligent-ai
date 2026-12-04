@@ -84,7 +84,14 @@ async def delete_file(path):
     except Exception as e: return f"Error: {e}"
 
 # ---------- shell ----------
+_DANGEROUS_RE2 = __import__("re").compile(
+    r"rm\s+-rf\s+/\s*$|rm\s+-rf\s+/\*|mkfs\.|dd\s+if=.*of=/dev/|format\s+[a-zA-Z]:|reg\s+delete|bcdedit",
+    __import__("re").IGNORECASE,
+)
+
 async def run_command(cmd, timeout=60):
+    if _DANGEROUS_RE2.search(cmd or ""):
+        return "ERROR: blocked potentially destructive command."
     try:
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
         out = (r.stdout or "") + (r.stderr or "")
