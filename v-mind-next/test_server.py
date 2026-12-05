@@ -59,6 +59,23 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json().get("text"), "hello")
 
+    def test_vision_unsupported(self):
+        r = self.client.post("/api/vision", json={})
+        self.assertEqual(r.status_code, 501)
+        self.assertIn("not available", (r.json().get("error") or "").lower())
+
+    def test_whiteboard_api(self):
+        r = self.client.post("/api/whiteboard/create", json={"title": "WB1", "frames": [{"t":"note"}]})
+        self.assertEqual(r.status_code, 200)
+        wid = (r.json().get("result") or "").replace("Created whiteboard ", "").strip()
+        self.assertTrue(wid.startswith("wb_"))
+        r = self.client.get("/api/whiteboard/list")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(wid, r.json().get("result") or "")
+        r = self.client.get(f"/api/whiteboard/{wid}")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("WB1", r.json().get("result") or "")
+
     def test_humanize_endpoint(self):
         r = self.client.post("/api/humanize", json={"text": "It is important to note that this is significant. Furthermore, many experts believe it is crucial."})
         self.assertEqual(r.status_code, 200)
