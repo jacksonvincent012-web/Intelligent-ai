@@ -58,6 +58,16 @@ class Agent:
             if mp.exists(): mem = mp.read_text(encoding="utf-8")[:1500]
         except Exception: pass
         sys_text = SYSTEM + MODES.get(mode, "") + (("\n\nMemory:\n" + mem) if mem else "")
+        # Inject relevant knowledge-base snippets into the system prompt.
+        try:
+            import knowledge as K
+            latest = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
+            if latest:
+                kb = await K.search(latest[:200], limit=3)
+                if kb and not kb.startswith("(") and not kb.startswith("Error"):
+                    sys_text += "\n\nRelevant knowledge:\n" + kb[:3000]
+        except Exception:
+            pass
         work = _trim([m for m in messages])
         if not work or work[0].get("role") != "system":
             work = [{"role": "system", "content": sys_text}] + work
