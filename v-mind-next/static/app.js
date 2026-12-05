@@ -181,11 +181,26 @@ async function createWhiteboard() {
   const r = await fetch('/api/whiteboard/create', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, frames})});
   const d = await r.json(); $('wb-out').textContent = d.result || d.error || ''; loadWhiteboards();
 }
+function renderWhiteboardFrames(frames) {
+  if (!Array.isArray(frames) || !frames.length) return '(no frames)';
+  return frames.map((f, i) => {
+    const t = (f && (f.type || f.kind || 'note')) || 'note';
+    const text = (f && (f.text || f.content || f.data || '')) || '';
+    if (t === 'code') return `### Frame ${i+1} [code]\n\`\`\`\n${text}\n\`\`\``;
+    return `### Frame ${i+1} [${t}]\n${String(text).split(/\n{2,}/).join('\n\n')}`;
+  }).join('\n\n');
+}
 async function openWhiteboard() {
   const id = $('wb-id').value.trim(); if (!id) return;
   const r = await fetch('/api/whiteboard/' + encodeURIComponent(id)); const d = await r.json();
-  $('wb-out').textContent = d.result || d.error || '';
-  try { const obj = JSON.parse(d.result || '{}'); $('wb-frames').value = JSON.stringify(obj.frames || [], null, 2); $('wb-title').value = obj.title || $('wb-title').value; } catch (e) {}
+  try {
+    const obj = JSON.parse(d.result || '{}');
+    $('wb-frames').value = JSON.stringify(obj.frames || [], null, 2);
+    $('wb-title').value = obj.title || $('wb-title').value;
+    $('wb-out').textContent = `# ${obj.title || id}\n\n` + renderWhiteboardFrames(obj.frames || []);
+  } catch (e) {
+    $('wb-out').textContent = d.result || d.error || '';
+  }
 }
 async function saveWhiteboard() {
   const id = $('wb-id').value.trim(); if (!id) { alert('whiteboard id required'); return; }
