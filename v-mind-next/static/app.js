@@ -260,16 +260,33 @@ async function gitCommit() {
   } catch (e) { $('gout').textContent = 'Error: ' + e.message; }
 }
 
-// ---------- terminal ----------
+// ---------- terminal (rebuilt fresh) ----------
+const _termHist = []; let _termIdx = -1;
+function clearTerm() { $('tout').textContent = ''; }
+function _termPrint(text) {
+  const out = $('tout');
+  out.textContent += (out.textContent ? '\n' : '') + text;
+  out.scrollTop = out.scrollHeight;
+}
 async function runTerm() {
-  const cmd = $('tcmd').value.trim(); if (!cmd) return;
-  $('tout').textContent = 'Running…';
+  const inp = $('tcmd'); const cmd = inp.value.trim(); if (!cmd) return;
+  _termHist.push(cmd); _termIdx = _termHist.length;
+  inp.value = '';
+  _termPrint('› ' + cmd);
   try {
     const r = await fetch('/api/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cmd})});
     const d = await r.json();
-    $('tout').textContent = d.result || d.error || '';
-  } catch (e) { $('tout').textContent = 'Error: ' + e.message; }
+    _termPrint(d.result || d.error || '(no output)');
+  } catch (e) { _termPrint('Error: ' + e.message); }
 }
+(function initTerm(){
+  const inp = $('tcmd'); if (!inp) return;
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); runTerm(); }
+    if (e.key === 'ArrowUp') { if (_termIdx > 0) { _termIdx--; inp.value = _termHist[_termIdx] || ''; } e.preventDefault(); }
+    if (e.key === 'ArrowDown') { if (_termIdx < _termHist.length - 1) { _termIdx++; inp.value = _termHist[_termIdx] || ''; } else { _termIdx = _termHist.length; inp.value=''; } e.preventDefault(); }
+  });
+})();
 
 // ---------- system ----------
 async function loadSystem() {
