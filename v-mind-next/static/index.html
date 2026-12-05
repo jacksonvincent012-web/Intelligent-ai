@@ -66,17 +66,17 @@
     </section>
 
     <section id="view-terminal" class="view">
-      <div class="panel term">
-        <div class="panel-head term-head">
-          <span class="term-dot"></span><span class="term-title">Terminal</span>
-          <span id="term-cwd" class="term-cwd"></span>
-          <button class="sec" onclick="clearTerm()">Clear</button>
+      <div class="term-shell">
+        <div class="term-bar">
+          <span class="term-lights"><i></i><i></i><i></i></span>
+          <span class="term-name">terminal</span>
+          <span id="term-cwd" class="term-cwd">~</span>
+          <button class="term-clear" onclick="clearTerm()">clear</button>
         </div>
-        <pre id="tout" class="out term-out"></pre>
-        <div class="term-row">
-          <span class="term-prompt">›</span>
-          <input id="tcmd" class="term-input" placeholder="Type a command..." autocomplete="off" spellcheck="false">
-          <button onclick="runTerm()">Run</button>
+        <pre id="tout" class="term-out"></pre>
+        <div class="term-line">
+          <span class="term-arrow">❯</span>
+          <input id="tcmd" class="term-input" placeholder="type a command" autocomplete="off" spellcheck="false">
         </div>
       </div>
     </section>

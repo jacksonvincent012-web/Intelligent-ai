@@ -45,3 +45,15 @@ body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#
 .row span{min-width:110px;color:#9ca3af}
 .row input,.row select{flex:1;background:#161a24;border:1px solid #2d3242;color:#e6e8ee;border-radius:6px;padding:6px 8px;font-size:13px}
 h3{font-size:13px;color:#a78bfa;margin-top:10px}
+.term-shell{background:#0a0c12;border:1px solid #232734;border-radius:10px;display:flex;flex-direction:column;height:70vh;overflow:hidden;font-family:ui-monospace,Cascadia Code,Consolas,monospace}
+.term-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#12151e;border-bottom:1px solid #232734;font-size:12px;color:#9ca3af}
+.term-lights{display:flex;gap:6px}
+.term-lights i{width:10px;height:10px;border-radius:50%;display:block}
+.term-lights i:nth-child(1){background:#ff5f56}.term-lights i:nth-child(2){background:#ffbd2e}.term-lights i:nth-child(3){background:#27c93f}
+.term-name{font-weight:600;color:#e6e8ee}
+.term-cwd{flex:1}
+.term-clear{background:transparent;border:none;color:#9ca3af;cursor:pointer;font-size:12px}
+.term-out{flex:1;overflow:auto;padding:14px;margin:0;font:inherit;font-size:12px;color:#d1d5db;white-space:pre-wrap;word-break:break-all}
+.term-line{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid #232734;background:#0d0f16}
+.term-arrow{color:#27c93f;font-weight:700}
+.term-input{flex:1;background:transparent;border:none;outline:none;color:#e6e8ee;font:inherit;font-size:13px}

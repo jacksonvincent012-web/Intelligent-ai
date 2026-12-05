@@ -304,31 +304,32 @@ async function kbDelete(id) {
   $('kb-out').textContent = d.result || d.error || ''; kbList();
 }
 
-// ---------- terminal (rebuilt fresh) ----------
-const _termHist = []; let _termIdx = -1;
-function clearTerm() { $('tout').textContent = ''; }
-function _termPrint(text) {
-  const out = $('tout');
-  out.textContent += (out.textContent ? '\n' : '') + text;
-  out.scrollTop = out.scrollHeight;
+// ---------- terminal ----------
+const TERM = { history: [], idx: 0 };
+function termPrint(t) {
+  const o = $('tout');
+  o.textContent += (o.textContent ? '\n' : '') + t;
+  o.scrollTop = o.scrollHeight;
 }
+function clearTerm() { $('tout').textContent = ''; }
 async function runTerm() {
-  const inp = $('tcmd'); const cmd = inp.value.trim(); if (!cmd) return;
-  _termHist.push(cmd); _termIdx = _termHist.length;
+  const inp = $('tcmd'), cmd = inp.value.trim();
+  if (!cmd) return;
+  TERM.history.push(cmd); TERM.idx = TERM.history.length;
   inp.value = '';
-  _termPrint('› ' + cmd);
+  termPrint('❯ ' + cmd);
   try {
     const r = await fetch('/api/run', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cmd})});
     const d = await r.json();
-    _termPrint(d.result || d.error || '(no output)');
-  } catch (e) { _termPrint('Error: ' + e.message); }
+    termPrint(d.result || d.error || '(no output)');
+  } catch (e) { termPrint('Error: ' + e.message); }
 }
 (function initTerm(){
   const inp = $('tcmd'); if (!inp) return;
   inp.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); runTerm(); }
-    if (e.key === 'ArrowUp') { if (_termIdx > 0) { _termIdx--; inp.value = _termHist[_termIdx] || ''; } e.preventDefault(); }
-    if (e.key === 'ArrowDown') { if (_termIdx < _termHist.length - 1) { _termIdx++; inp.value = _termHist[_termIdx] || ''; } else { _termIdx = _termHist.length; inp.value=''; } e.preventDefault(); }
+    if (e.key === 'ArrowUp') { if (TERM.idx > 0) { TERM.idx--; inp.value = TERM.history[TERM.idx]; } e.preventDefault(); }
+    if (e.key === 'ArrowDown') { if (TERM.idx < TERM.history.length - 1) { TERM.idx++; inp.value = TERM.history[TERM.idx]; } else { TERM.idx = TERM.history.length; inp.value = ''; } e.preventDefault(); }
   });
 })();
 
