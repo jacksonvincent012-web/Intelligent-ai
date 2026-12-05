@@ -64,6 +64,15 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(r.status_code, 501)
         self.assertIn("not available", (r.json().get("error") or "").lower())
 
+    def test_semantic_endpoint_graceful(self):
+        r = self.client.get("/api/knowledge/semantic", params={"q": "sqlite"})
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertIn("hits", d)
+        self.assertIn("semantic_available", d)
+        r = self.client.get("/api/knowledge/semantic", params={"q": ""})
+        self.assertEqual(r.status_code, 400)
+
     def test_knowledge_lifecycle(self):
         r = self.client.post("/api/knowledge/add", json={
             "title": "Test KB", "text": "SQLite full text search is fast and reliable for local documents.",

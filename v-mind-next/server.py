@@ -411,6 +411,15 @@ async def knowledge_search(q: str = "", limit: int = 5):
     import knowledge as K
     return {"result": await K.search(q, limit)}
 
+@app.get("/api/knowledge/semantic")
+async def knowledge_semantic(q: str = "", limit: int = 5, source: str = ""):
+    import semantic as SM
+    if not q.strip():
+        return JSONResponse({"error": "query required"}, status_code=400)
+    hits = await SM.search(q, limit, source or None)
+    return {"ok": True, "semantic_available": SM.available(),
+            "hits": [{"id": rid, "score": round(score, 4)} for rid, score in hits]}
+
 @app.get("/api/knowledge/list")
 async def knowledge_list():
     import knowledge as K

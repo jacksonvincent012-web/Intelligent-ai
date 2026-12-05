@@ -52,12 +52,23 @@ async def add_document(title, text, source=""):
         return "Error: empty text"
     c = _conn()
     try:
+        indexed = []
         with c:
             for i, part in enumerate(parts):
+                rid = f"{did}#{i}"
+                body = f"[{source}] {part}" if source else part
                 c.execute(
                     "INSERT INTO kb(id, title, body) VALUES (?,?,?)",
-                    (f"{did}#{i}", (title or "Untitled").strip()[:120], f"[{source}] {part}" if source else part),
+                    (rid, (title or "Untitled").strip()[:120], body),
                 )
+                indexed.append((rid, body))
+        # Optional semantic vectors (graceful when unavailable).
+        try:
+            import semantic as SM
+            if SM.available():
+                await SM.index_chunks(indexed, source)
+        except Exception:
+            pass
         return f"Added knowledge document {did} ({len(parts)} chunks)"
     except Exception as e:
         return f"Error: {e}"
@@ -115,6 +126,11 @@ async def delete_document(did):
     try:
         with c:
             cur = c.execute("DELETE FROM kb WHERE id = ? OR id LIKE ?", (did, did + "#%"))
+        try:
+            import semantic as SM
+            SM.delete_vectors(did)
+        except Exception:
+            pass
         return f"Deleted knowledge document {did}" if cur.rowcount else f"Error: {did} not found"
     except Exception as e:
         return f"Error: {e}"

@@ -333,9 +333,17 @@ async def kb_list():
     import knowledge as K
     return await K.list_documents()
 
+async def kb_semantic(query, limit=5, source=""):
+    import semantic as SM
+    hits = await SM.search(query, limit, source or None)
+    if not hits:
+        return "(no semantic hits — embeddings unavailable or no vectors indexed)"
+    return "\n".join(f"{rid}  score={score:.3f}" for rid, score in hits)
+
 register("generate_image", "Generate an image from a text prompt", {"type":"object","properties":{"prompt":{"type":"string"},"model":{"type":"string"}},"required":["prompt"]}, generate_image)
 register("kb_search", "Search the local knowledge base", {"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}, kb_search)
 register("kb_list", "List knowledge base documents", {"type":"object","properties":{}}, kb_list)
+register("kb_semantic", "Semantic search over knowledge base (embeddings)", {"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"},"source":{"type":"string"}},"required":["query"]}, kb_semantic)
 register("create_whiteboard", "Create a whiteboard", {"type":"object","properties":{"title":{"type":"string"},"frames":{"type":"array","items":{"type":"object"}}},"required":["title"]}, create_whiteboard)
 register("list_whiteboards", "List whiteboards", {"type":"object","properties":{}}, list_whiteboards)
 register("get_whiteboard", "Get a whiteboard", {"type":"object","properties":{"wid":{"type":"string"}},"required":["wid"]}, get_whiteboard)
