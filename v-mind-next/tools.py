@@ -295,6 +295,14 @@ async def update_whiteboard(wid, frames):
             return f"Updated whiteboard {wid}"
     return f"Error: whiteboard {wid} not found"
 
+async def delete_whiteboard(wid):
+    wbs = _load_whiteboards()
+    new = [w for w in wbs if w.get("id") != wid]
+    if len(new) == len(wbs):
+        return f"Error: whiteboard {wid} not found"
+    _WB_FILE.write_text(json.dumps(new, indent=2), encoding="utf-8")
+    return f"Deleted whiteboard {wid}"
+
 # ---------- register ----------
 register("read_file", "Read a file's contents", {"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}, read_file)
 register("write_file", "Write/overwrite a file", {"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}, write_file)
@@ -322,5 +330,6 @@ register("create_whiteboard", "Create a whiteboard", {"type":"object","propertie
 register("list_whiteboards", "List whiteboards", {"type":"object","properties":{}}, list_whiteboards)
 register("get_whiteboard", "Get a whiteboard", {"type":"object","properties":{"wid":{"type":"string"}},"required":["wid"]}, get_whiteboard)
 register("update_whiteboard", "Update a whiteboard", {"type":"object","properties":{"wid":{"type":"string"},"frames":{"type":"array","items":{"type":"object"}}},"required":["wid"]}, update_whiteboard)
+register("delete_whiteboard", "Delete a whiteboard", {"type":"object","properties":{"wid":{"type":"string"}},"required":["wid"]}, delete_whiteboard)
 
 OPENAI_TOOLS = [{"type":"function","function":{"name":t.name,"description":t.description,"parameters":t.parameters}} for t in TOOLS.values()]

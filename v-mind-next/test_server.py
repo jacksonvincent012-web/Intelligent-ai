@@ -75,6 +75,9 @@ class ServerTests(unittest.TestCase):
         r = self.client.get(f"/api/whiteboard/{wid}")
         self.assertEqual(r.status_code, 200)
         self.assertIn("WB1", r.json().get("result") or "")
+        r = self.client.delete(f"/api/whiteboard/{wid}")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Deleted", r.json().get("result") or "")
 
     def test_humanize_endpoint(self):
         r = self.client.post("/api/humanize", json={"text": "It is important to note that this is significant. Furthermore, many experts believe it is crucial."})

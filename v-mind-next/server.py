@@ -289,6 +289,11 @@ async def whiteboard_update(wid: str, req: Request):
     import tools as T
     return {"result": await T.update_whiteboard(wid, body.get("frames"))}
 
+@app.delete("/api/whiteboard/{wid}")
+async def whiteboard_delete(wid: str):
+    import tools as T
+    return {"result": await T.delete_whiteboard(wid)}
+
 @app.get("/api/system")
 async def system():
     import tools as T
