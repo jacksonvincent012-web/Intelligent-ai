@@ -19,6 +19,7 @@
       <button onclick="showView('terminal')" class="navbtn" data-view="terminal">⌨ Terminal</button>
       <button onclick="showView('system')" class="navbtn" data-view="system">🖥 System</button>
       <button onclick="showView('whiteboard')" class="navbtn" data-view="whiteboard">🧩 Whiteboard</button>
+      <button onclick="showView('knowledge')" class="navbtn" data-view="knowledge">📚 Knowledge</button>
       <button onclick="showView('settings')" class="navbtn" data-view="settings">⚙ Settings</button>
     </nav>
     <div id="session-list"></div>
@@ -104,6 +105,22 @@
         </div>
         <textarea id="wb-frames" rows="10" placeholder='Frames JSON, e.g. [{"type":"note","text":"idea"}]'></textarea>
         <pre id="wb-out" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="view-knowledge" class="view">
+      <div class="panel">
+        <h3>Add document</h3>
+        <div class="row"><input id="kb-title" placeholder="Title" style="width:260px;">
+          <input id="kb-source" placeholder="Source (optional)" style="width:200px;"></div>
+        <textarea id="kb-text" rows="6" placeholder="Paste text or notes here..."></textarea>
+        <div class="row"><button onclick="kbAdd()">Add</button>
+          <label>or upload file: <input id="kb-file" type="file" onchange="kbUpload()"></label></div>
+        <h3>Search</h3>
+        <div class="row"><input id="kb-q" placeholder="Search terms" style="width:320px;">
+          <button onclick="kbSearch()">Search</button>
+          <button onclick="kbList()">List all</button></div>
+        <pre id="kb-out" class="out"></pre>
       </div>
     </section>
 

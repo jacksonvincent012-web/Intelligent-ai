@@ -275,6 +275,35 @@ async function gitCommit() {
   } catch (e) { $('gout').textContent = 'Error: ' + e.message; }
 }
 
+// ---------- knowledge ----------
+async function kbAdd() {
+  const text = $('kb-text').value.trim(); if (!text) { alert('text required'); return; }
+  const r = await fetch('/api/knowledge/add', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({title: $('kb-title').value.trim() || 'Untitled', text, source: $('kb-source').value.trim()})});
+  const d = await r.json(); $('kb-out').textContent = d.result || d.error || '';
+  $('kb-text').value = ''; kbList();
+}
+async function kbUpload() {
+  const f = $('kb-file').files && $('kb-file').files[0]; if (!f) { alert('choose a file'); return; }
+  const fd = new FormData(); fd.append('file', f); fd.append('title', $('kb-title').value.trim() || f.name);
+  const r = await fetch('/api/knowledge/add', {method:'POST', body: fd});
+  const d = await r.json(); $('kb-out').textContent = d.result || d.error || ''; kbList();
+}
+async function kbSearch() {
+  const q = $('kb-q').value.trim(); if (!q) return;
+  const r = await fetch('/api/knowledge/search?q=' + encodeURIComponent(q)); const d = await r.json();
+  $('kb-out').textContent = d.result || d.error || '(no matches)';
+}
+async function kbList() {
+  const r = await fetch('/api/knowledge/list'); const d = await r.json();
+  $('kb-out').textContent = d.result || d.error || '';
+}
+async function kbDelete(id) {
+  if (!confirm('Delete ' + id + '?')) return;
+  const r = await fetch('/api/knowledge/' + encodeURIComponent(id), {method:'DELETE'}); const d = await r.json();
+  $('kb-out').textContent = d.result || d.error || ''; kbList();
+}
+
 // ---------- terminal (rebuilt fresh) ----------
 const _termHist = []; let _termIdx = -1;
 function clearTerm() { $('tout').textContent = ''; }
