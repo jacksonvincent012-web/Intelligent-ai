@@ -382,6 +382,45 @@ async def clip_write(req: Request):
     import tools as T
     return {"result": await T.clipboard_write(body.get("text", ""))}
 
+# ---------- knowledge ----------
+@app.post("/api/knowledge/add")
+async def knowledge_add(req: Request):
+    ctype = (req.headers.get("content-type") or "").lower()
+    source = ""
+    if "multipart/form-data" in ctype:
+        try:
+            form = await req.form()
+            up = form.get("file") or form.get("audio")
+            if up is None:
+                return JSONResponse({"error": "file required"}, status_code=400)
+            raw = await up.read()
+            text = raw.decode("utf-8", errors="replace")
+            title = (form.get("title") or getattr(up, "filename", "") or "Untitled")
+        except Exception as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+    else:
+        body = await req.json()
+        text = body.get("text") or ""
+        title = body.get("title") or "Untitled"
+        source = body.get("source") or ""
+    import knowledge as K
+    return {"result": await K.add_document(title, text, source if "multipart" not in ctype else "")}
+
+@app.get("/api/knowledge/search")
+async def knowledge_search(q: str = "", limit: int = 5):
+    import knowledge as K
+    return {"result": await K.search(q, limit)}
+
+@app.get("/api/knowledge/list")
+async def knowledge_list():
+    import knowledge as K
+    return {"result": await K.list_documents()}
+
+@app.delete("/api/knowledge/{did}")
+async def knowledge_delete(did: str):
+    import knowledge as K
+    return {"result": await K.delete_document(did)}
+
 # ---------- memory ----------
 @app.get("/api/memory")
 async def mem_load():

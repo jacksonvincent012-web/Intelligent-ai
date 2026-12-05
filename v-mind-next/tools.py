@@ -325,7 +325,17 @@ register("clipboard_write", "Write to clipboard", {"type":"object","properties":
 register("save_memory", "Save a note to long-term memory", {"type":"object","properties":{"note":{"type":"string"}},"required":["note"]}, save_memory)
 register("load_memory", "Load long-term memory", {"type":"object","properties":{}}, load_memory)
 
+async def kb_search(query, limit=5):
+    import knowledge as K
+    return await K.search(query, limit)
+
+async def kb_list():
+    import knowledge as K
+    return await K.list_documents()
+
 register("generate_image", "Generate an image from a text prompt", {"type":"object","properties":{"prompt":{"type":"string"},"model":{"type":"string"}},"required":["prompt"]}, generate_image)
+register("kb_search", "Search the local knowledge base", {"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}, kb_search)
+register("kb_list", "List knowledge base documents", {"type":"object","properties":{}}, kb_list)
 register("create_whiteboard", "Create a whiteboard", {"type":"object","properties":{"title":{"type":"string"},"frames":{"type":"array","items":{"type":"object"}}},"required":["title"]}, create_whiteboard)
 register("list_whiteboards", "List whiteboards", {"type":"object","properties":{}}, list_whiteboards)
 register("get_whiteboard", "Get a whiteboard", {"type":"object","properties":{"wid":{"type":"string"}},"required":["wid"]}, get_whiteboard)
